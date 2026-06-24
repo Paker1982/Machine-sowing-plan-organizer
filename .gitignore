@@ -3,6 +3,9 @@ __pycache__/
 *.py[cod]
 *$py.class
 
+# Local project metadata
+.superpowers/
+
 # Virtual environments
 .venv/
 venv/
@@ -22,7 +25,11 @@ dist/
 # Local logs
 *.log
 
+# Local real sample data, not for GitHub
+样表/
+
 # Generated Excel outputs
 *_机播地图.xlsx
 *_田间编号-机播编号对应表.xlsx
 *_机播方案.xlsx
+*.tmp.xlsx
