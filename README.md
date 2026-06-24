@@ -1,44 +1,85 @@
 # 机播方案整理软件
 
-本项目面向田间试验与育种材料播种计划整理，用于把田间编号、机播路径、投种口编号和材料清单整理成可复核的 Excel 输出。
+本项目用于把田间空间位置、田间编号、机播行走路径、投种口编号和可选材料清单整理成可复核的机播方案 Excel 工作簿。
 
-当前阶段为从原型脚本向产品化工具重构。现有业务入口仍是：
+当前 MVP 已按 `机播方案整理软件_需求文档.md` 完成核心闭环：
 
-- 需求文档：`机播方案整理软件_需求文档.md`
-- 原型脚本：`machine_sowing_plan_generator.py`
+- 田间编号：支持四个起点、蛇形编号、单向逐行编号。
+- 机播编号：支持四个起点、双口和四口播种机、最后一趟虚拟列推导。
+- 总表：生成统一 `master_layout_table`。
+- 材料：支持不导入材料、按清单顺序填入、按田间编号匹配。
+- 输出：生成单一 `{out_prefix}_机播方案.xlsx`。
+- 界面：提供 Streamlit 本地网页界面。
+- 命令行：保留 `machine_sowing_plan_generator.py` 兼容入口，并新增 `python -m machine_sow.cli`。
 
-## 当前状态
-
-- 已保留原始脚本功能：根据田间编号起点、机播起点、地块长宽生成田间编号地图、机播编号地图和对应表。
-- 暂未开始包结构重构。
-- 暂未接入材料清单。
-- 暂未实现四口机播、统一总表或 Streamlit 界面。
-
-## 开发顺序
-
-后续开发按需求文档中的 Codex 开发建议任务清单推进：
-
-1. 重构项目结构。
-2. 新增田间编号方式。
-3. 新增四口机播。
-4. 构建 `master_layout_table`。
-5. 接入材料清单 sequential 模式。
-6. 接入材料清单 by_field_id 模式。
-7. 整合 Excel 输出。
-8. 构建 Streamlit 界面。
-
-## 开发记录和回滚
-
-每一步开发都必须写入 `docs/dev-log/`，并形成独立 Git commit。重要阶段额外创建 `step-XXX-*` 标签。
-
-原始导入状态标签：
+## 安装依赖
 
 ```bash
-git switch -c restore-original step-000-original-import
+python -m pip install -r requirements.txt
 ```
 
-查看当前开发记录：
+## 命令行使用
+
+不导入材料：
 
 ```bash
-git log --oneline --decorate
+python -m machine_sow.cli --field-start 左上 --field-mode serpentine --machine-start 左上 --port-count 2 --length 55 --width 99 --out-prefix S50
 ```
+
+按清单顺序导入材料：
+
+```bash
+python -m machine_sow.cli --field-start 左上 --field-mode row_restart --machine-start 右上 --port-count 2 --length 55 --width 99 --material-file materials.xlsx --material-mode sequential --material-name-col 材料名称 --out-prefix S50
+```
+
+按田间编号匹配材料：
+
+```bash
+python -m machine_sow.cli --field-start 左上 --field-mode serpentine --machine-start 右上 --port-count 4 --length 55 --width 99 --material-file materials.xlsx --material-mode by_field_id --field-id-col 田间编号 --material-name-col 材料名称 --out-prefix S50
+```
+
+兼容入口：
+
+```bash
+python machine_sowing_plan_generator.py --help
+```
+
+## 本地网页界面
+
+```bash
+python -m streamlit run app_streamlit.py
+```
+
+打开 Streamlit 显示的本地地址后，可输入地块参数、上传材料清单、预览地图并下载 Excel 工作簿。
+
+## 输出工作簿
+
+生成的工作簿包含：
+
+- 参数说明
+- 田间编号地图
+- 机播编号地图
+- 材料地图
+- 田间-机播对应表
+- 机播装种顺序表
+- 总表 master_layout
+- 检查报告
+- 未安排材料
+
+## 测试
+
+```bash
+python -m pytest
+```
+
+当前测试覆盖核心编号、虚拟列、双口/四口机播、材料导入、Excel 输出、CLI 和 Streamlit 入口。
+
+## 数据管理
+
+- `样表/` 是本地真实业务样表目录，默认不上传 GitHub。
+- 生成的 Excel 输出默认不上传 GitHub。
+- GitHub 只保存源码、测试、文档和配置。
+
+## 开发记录
+
+每一步开发记录见 `docs/dev-log/`。关键阶段使用 `step-XXX-*` Git 标签标记。
