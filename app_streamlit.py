@@ -26,8 +26,8 @@ def main() -> None:
 
     with st.sidebar:
         st.header("地块参数")
-        length = st.number_input("地块长 length", min_value=1, value=55, step=1)
-        width = st.number_input("地块宽 width", min_value=1, value=99, step=1)
+        length = st.number_input("地块行数：沿机播方向的材料数", min_value=1, value=55, step=1)
+        width = st.number_input("地块列数：垂直机播方向的材料数", min_value=1, value=99, step=1)
         out_prefix = st.text_input("输出文件名前缀", value="机播计划")
 
         st.header("田间编号")
@@ -37,7 +37,7 @@ def main() -> None:
         st.header("机播设置")
         machine_start = st.selectbox("机播起点", ["左上", "右上", "左下", "右下"])
         port_count = st.radio("投种口数量", [2, 4], horizontal=True)
-        st.info("最后一趟不足完整投种口组时：使用虚拟列推导")
+        st.info("最后一趟不足 2/4 列材料时，只使用实际落在地块内的播种口，软件自动判断投种口编号。")
 
     st.subheader("材料清单")
     use_material = st.checkbox("导入材料清单", value=False)
@@ -119,7 +119,10 @@ def _read_uploaded_material(uploaded_file) -> pd.DataFrame:
 
 
 def _matrix_preview(matrix: list[list[object]]) -> pd.DataFrame:
-    return pd.DataFrame(matrix).iloc[:20, :20]
+    preview = pd.DataFrame(matrix).iloc[:20, :20]
+    preview.index = range(1, len(preview.index) + 1)
+    preview.columns = range(1, len(preview.columns) + 1)
+    return preview
 
 
 def _build_workbook_bytes(result, out_prefix: str) -> bytes:

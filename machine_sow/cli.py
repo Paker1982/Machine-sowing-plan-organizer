@@ -22,8 +22,8 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--machine-start", required=False, default="左上", help="机播起点：左上、右上、左下、右下。")
     parser.add_argument("--port-count", type=int, default=2, help="投种口数量：2 或 4。")
-    parser.add_argument("--length", type=int, required=False, help="地块长：沿田垄方向的材料数，即 Excel 行数。")
-    parser.add_argument("--width", type=int, required=False, help="地块宽：垂直田垄方向的材料数，即 Excel 列数。")
+    parser.add_argument("--length", type=int, required=False, help="地块行数：沿机播方向的材料数。")
+    parser.add_argument("--width", type=int, required=False, help="地块列数：垂直机播方向的材料数。")
     parser.add_argument("--out-prefix", default="机播计划", help="输出文件名前缀。")
     parser.add_argument("--material-file", help="可选材料清单文件，支持 .xlsx 或 .csv。")
     parser.add_argument("--material-mode", choices=["sequential", "by_field_id"], default="sequential", help="材料导入模式。")
@@ -45,8 +45,8 @@ def main() -> None:
         if args.material_mode == "by_field_id":
             field_id_col = _resolve_column(material_df, field_id_col, ["field_id", "田间编号"], "田间编号")
 
-    length = args.length if args.length is not None else int(input("地块长：沿田垄方向有几个材料：").strip())
-    width = args.width if args.width is not None else int(input("地块宽：垂直田垄方向有几个材料：").strip())
+    length = args.length if args.length is not None else int(input("地块行数：沿机播方向有几个材料：").strip())
+    width = args.width if args.width is not None else int(input("地块列数：垂直机播方向有几个材料：").strip())
 
     result = generate_plan(
         length=length,

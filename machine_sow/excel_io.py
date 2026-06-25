@@ -10,6 +10,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
 from . import __version__
+from .layout import build_user_master_layout
 from .plan import PlanResult
 
 HEADER_FILL = PatternFill("solid", fgColor="1F4E78")
@@ -33,7 +34,7 @@ def save_workbook(result: PlanResult, out_prefix: str | Path) -> Path:
     write_matrix_sheet(wb.create_sheet("材料地图"), result.material_matrix, text_cells=True)
     write_table_sheet(wb.create_sheet("田间-机播对应表"), result.lookup_df, text_columns={"machine_id"})
     write_table_sheet(wb.create_sheet("机播装种顺序表"), result.loading_order_df, text_columns={"machine_id"})
-    write_table_sheet(wb.create_sheet("总表 master_layout"), result.layout_df, text_columns={"machine_id"})
+    write_table_sheet(wb.create_sheet("总表 master_layout"), build_user_master_layout(result.layout_df), text_columns={"机播编号"})
     write_check_report_sheet(wb.create_sheet("检查报告"), result)
     write_table_sheet(wb.create_sheet("未安排材料"), result.unassigned_df)
 
@@ -52,8 +53,8 @@ def write_parameter_sheet(ws: Worksheet, result: PlanResult) -> None:
         ("软件名称", "机播方案整理软件"),
         ("软件版本", f"v{__version__}"),
         ("生成时间", result.generated_at.strftime("%Y-%m-%d %H:%M:%S")),
-        ("地块长 length", params["length"]),
-        ("地块宽 width", params["width"]),
+        ("地块行数 length", params["length"]),
+        ("地块列数 width", params["width"]),
         ("地块容量", params["capacity"]),
         ("田间编号起点", params["field_start"]),
         ("田间编号方式", params["field_traversal_mode"]),
@@ -73,10 +74,14 @@ def write_parameter_sheet(ws: Worksheet, result: PlanResult) -> None:
 
 
 def write_matrix_sheet(ws: Worksheet, matrix: list[list[object]], text_cells: bool = False) -> None:
-    for row in matrix:
-        ws.append(["" if _is_missing(value) else value for value in row])
+    if not matrix:
+        return
+    width = len(matrix[0])
+    ws.append(["行\\列"] + list(range(1, width + 1)))
+    for row_number, row in enumerate(matrix, start=1):
+        ws.append([row_number] + ["" if _is_missing(value) else value for value in row])
     if text_cells:
-        for row in ws.iter_rows():
+        for row in ws.iter_rows(min_row=2, min_col=2):
             for cell in row:
                 cell.number_format = "@"
 
@@ -149,7 +154,7 @@ def _style_sheet(ws: Worksheet) -> None:
             cell.alignment = CENTER
             cell.border = THIN_BORDER
 
-    if ws.max_row >= 1:
+    if ws.max_row >= 1 and ws.title not in {"田间编号地图", "机播编号地图", "材料地图"}:
         for cell in ws[1]:
             cell.fill = HEADER_FILL
             cell.font = HEADER_FONT

@@ -65,13 +65,41 @@ def build_master_layout_table(field_matrix: Matrix, machine_matrix: Matrix) -> p
 
 
 def build_field_machine_lookup(layout_df: pd.DataFrame) -> pd.DataFrame:
-    columns = ["field_id", "machine_id", "pass_id", "port_id", "within_pass_id", "material_name", "status", "note"]
+    columns = ["field_id", "machine_id", "pass_id", "port_id", "within_pass_id", "material_name"]
     return layout_df.sort_values("field_id")[columns].reset_index(drop=True)
 
 
 def build_machine_loading_order(layout_df: pd.DataFrame) -> pd.DataFrame:
-    columns = ["pass_id", "within_pass_id", "port_id", "machine_id", "field_id", "material_name", "status", "note"]
+    columns = ["pass_id", "within_pass_id", "port_id", "machine_id", "field_id", "material_name"]
     return layout_df.sort_values(["pass_id", "within_pass_id", "port_id"])[columns].reset_index(drop=True)
+
+
+def build_user_master_layout(layout_df: pd.DataFrame) -> pd.DataFrame:
+    export_df = layout_df[
+        [
+            "excel_row",
+            "excel_col",
+            "field_id",
+            "machine_id",
+            "pass_id",
+            "port_id",
+            "within_pass_id",
+            "material_name",
+        ]
+    ].copy()
+    export_df = export_df.rename(
+        columns={
+            "excel_row": "行号",
+            "excel_col": "列号",
+            "field_id": "田间编号",
+            "machine_id": "机播编号",
+            "pass_id": "趟数",
+            "port_id": "投种口",
+            "within_pass_id": "本趟序号",
+            "material_name": "材料",
+        }
+    )
+    return export_df.sort_values(["行号", "列号"]).reset_index(drop=True)
 
 
 def matrix_from_column(layout_df: pd.DataFrame, value_column: str) -> list[list[object]]:
