@@ -1,0 +1,48 @@
+机播方案整理软件 V0.1.2 低成本发布包使用说明
+
+一、这个发布包是什么
+
+这是一个低成本发布包，不是正式安装包。
+它不会把软件安装到系统里，也不自带 Python。
+使用者先安装 Python 后，双击启动脚本即可在本机浏览器中使用软件。
+
+二、使用前准备
+
+1. 先安装 Python 3.10 或以上版本。
+2. Windows 用户建议从 https://www.python.org/downloads/ 安装。
+3. 安装 Python 时，Windows 请勾选 Add python.exe to PATH。
+4. 首次运行需要联网安装依赖，后续再启动会快很多。
+
+三、Windows 使用方式
+
+双击 start_windows.bat。
+脚本会检查 Python、安装运行依赖，并启动本地网页。
+浏览器打开后即可填写地块参数、上传材料清单并下载 Excel。
+
+四、Mac 使用方式
+
+双击 start_mac.command。
+如果系统提示无法打开或没有权限，请在终端进入本文件夹后执行：
+
+chmod +x start_mac.command
+
+然后再双击 start_mac.command。
+
+五、关闭软件
+
+启动后会有一个命令窗口或终端窗口保持打开。
+关闭这个窗口，软件也会停止运行。
+
+六、常见问题
+
+1. 双击后提示找不到 Python：
+   先安装 Python，再重新双击启动脚本。
+
+2. 第一次启动很慢：
+   首次运行需要联网安装 streamlit、pandas、openpyxl，等待安装完成即可。
+
+3. 浏览器没有自动打开：
+   查看命令窗口里的本地地址，通常是 http://localhost:8501，复制到浏览器打开。
+
+4. 这个包能不能像正式软件一样免安装：
+   当前版本不做正式 exe/app 打包。等功能稳定后，再分别制作 Windows 和 Mac 安装包。

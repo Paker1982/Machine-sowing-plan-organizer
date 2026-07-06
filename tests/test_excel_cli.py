@@ -4,6 +4,7 @@ import sys
 import pandas as pd
 from openpyxl import load_workbook
 
+from machine_sow import __version__
 from machine_sow.plan import generate_plan
 from machine_sow.excel_io import save_workbook
 
@@ -41,7 +42,7 @@ def test_save_workbook_writes_complete_plan_without_materials(tmp_path):
     assert wb["机播编号地图"]["B2"].value == "1-2-1"
     assert wb["机播编号地图"]["B2"].number_format == "@"
     assert wb["参数说明"]["A1"].value == "项目"
-    assert wb["参数说明"]["B3"].value == "v0.1.1"
+    assert wb["参数说明"]["B3"].value == f"v{__version__}"
     assert wb["参数说明"]["A5"].value == "地块行数 length"
     assert wb["参数说明"]["A6"].value == "地块列数 width"
     assert [cell.value for cell in wb["总表 master_layout"][1]] == [
