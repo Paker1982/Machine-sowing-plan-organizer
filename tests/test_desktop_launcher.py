@@ -5,6 +5,8 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import pytest
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -96,3 +98,23 @@ def test_no_browser_mode_runs_streamlit_in_the_current_process(monkeypatch):
             launcher._streamlit_options(8501),
         )
     ]
+
+
+def test_startup_failure_prints_chinese_error_and_exits_without_traceback(monkeypatch, capsys):
+    launcher = _launcher()
+
+    def fail_startup(*args):
+        raise RuntimeError("端口绑定失败")
+
+    monkeypatch.setenv("MACHINE_SOW_NO_BROWSER", "1")
+    monkeypatch.setattr(sys, "argv", ["machine-sow-desktop"])
+    monkeypatch.setattr(launcher, "_available_port", lambda: 8501)
+    monkeypatch.setattr(launcher.bootstrap, "run", fail_startup)
+
+    with pytest.raises(SystemExit) as caught:
+        launcher.main()
+
+    captured = capsys.readouterr()
+    assert caught.value.code == 1
+    assert "软件启动失败：端口绑定失败" in captured.err
+    assert "Traceback" not in captured.err

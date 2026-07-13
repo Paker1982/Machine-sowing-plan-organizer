@@ -68,14 +68,37 @@ python -m pytest tests/test_step011_src_layout.py::test_runtime_is_moved_to_src_
 
 其中参数化属性测试覆盖 3 组尺寸 × 4 个田间起点 × 2 种田间模式 × 4 个机播起点 × 2 种投种口数量，共 192 种组合。
 
+### 规格审查修复
+
+首次 Step 011 规格审查发现两项遗漏：
+
+1. `desktop_launcher.main()` 只处理 `KeyboardInterrupt`，普通 Streamlit 启动异常会向用户暴露原始 traceback，没有清楚的中文错误提示和退出码 1。
+2. 需求文档第 13 节的三个命令行示例仍使用迁移前的 `python -m machine_sowing.cli`。
+
+先新增启动失败回归测试，让 `bootstrap.run()` 抛出 `RuntimeError("端口绑定失败")`，要求 stderr 包含 `软件启动失败：端口绑定失败`、以 `SystemExit(1)` 退出且不含 `Traceback`。首次运行结果：
+
+```text
+1 failed in 3.52s
+```
+
+失败原因符合预期：`RuntimeError` 从启动器原样穿透并显示 traceback。最小修复只在 `bootstrap.run()` 边界捕获 `Exception`，向 stderr 写中文提示并执行 `raise SystemExit(1) from None`；不捕获 `KeyboardInterrupt` 或 `SystemExit`。同一测试转绿：
+
+```text
+1 passed in 1.73s
+```
+
+随后把需求文档第 925、938、954 行的三个示例统一改为现行 `python -m machine_sow`。
+
 ## 验证
 
-- 最终完整 pytest 使用 `-p no:cacheprovider` 且设置 `PYTHONDONTWRITEBYTECODE=1`：`234 passed in 37.70s`，未产生测试和字节码缓存。
+- 首次提交前完整 pytest 使用 `-p no:cacheprovider` 且设置 `PYTHONDONTWRITEBYTECODE=1`：`234 passed in 37.70s`。
 - 192 组合定向复核：`192 passed in 4.48s`。
 - Streamlit AppTest 定向复核：`1 passed in 19.18s`；页面无异常，源码无 `use_container_width`。
 - 根兼容桥、`python -m machine_sow --help`、`python -m machine_sow.desktop_launcher --help` 和 `python -m machine_sow.cli --help` 均为退出码 0。
 - 启动器测试使用真实本地 HTTP 服务证明健康检查不受错误代理环境变量影响。
-- 活动源码和现行文档中的旧启动指引为 0；历史日志、历史更新记录和 V0.1.2 归档说明中的 16 处旧指引按历史证据保留。
+- 规格审查修复后，启动器定向套件为 `6 passed in 2.57s`，最终完整无缓存回归为 `235 passed in 32.99s`。
+- 异常捕获结构复核确认 `main()` 仅捕获 `Exception`；实测 `KeyboardInterrupt` 和 `SystemExit` 均向上传播。
+- 重新扫描活动源码和现行文档中的旧启动指引为 0；历史日志、历史更新记录和 V0.1.2 归档说明中的 17 处旧指引按历史证据保留。
 - `git diff --check` 通过；Git 已跟踪的 `local/`、`build/`、`dist/`、缓存和私密材料为 0，工作区缓存目录为 0。
 
 ## 回滚方式

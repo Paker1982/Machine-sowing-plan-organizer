@@ -81,8 +81,9 @@ def main() -> None:
 
     try:
         bootstrap.run(str(_app_path()), False, [], _streamlit_options(port))
-    except KeyboardInterrupt:
-        print("机播方案整理软件已停止。")
+    except Exception as exc:
+        print(f"软件启动失败：{exc}", file=sys.stderr)
+        raise SystemExit(1) from None
 
 
 if __name__ == "__main__":
