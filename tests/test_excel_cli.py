@@ -1,5 +1,7 @@
+import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pandas as pd
 from openpyxl import load_workbook
@@ -7,6 +9,15 @@ from openpyxl import load_workbook
 from machine_sow import __version__
 from machine_sow.plan import generate_plan
 from machine_sow.excel_io import save_workbook
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _subprocess_env():
+    env = os.environ.copy()
+    env.update(PYTHONPATH=str(ROOT / "src"), PYTHONIOENCODING="utf-8")
+    return env
 
 
 def test_save_workbook_writes_complete_plan_without_materials(tmp_path):
@@ -105,8 +116,10 @@ def test_cli_generates_complete_workbook(tmp_path):
             "--out-prefix",
             str(out_prefix),
         ],
-        cwd=".",
+        cwd=ROOT,
+        env=_subprocess_env(),
         text=True,
+        encoding="utf-8",
         capture_output=True,
         check=False,
     )
@@ -119,8 +132,10 @@ def test_cli_generates_complete_workbook(tmp_path):
 def test_cli_help_uses_row_and_column_wording():
     completed = subprocess.run(
         [sys.executable, "-m", "machine_sow.cli", "--help"],
-        cwd=".",
+        cwd=ROOT,
+        env=_subprocess_env(),
         text=True,
+        encoding="utf-8",
         capture_output=True,
         check=False,
     )

@@ -2,7 +2,9 @@
 
 本项目用于把田间空间位置、田间编号、机播行走路径、投种口编号和可选材料清单整理成可复核的机播方案 Excel 工作簿。
 
-当前版本：`V0.1.2`。[查看 V0.1.2 更新记录](docs/release-notes/V0.1.2更新记录_2026-07-06.md)。
+当前源码版本：`V0.2.0`。[查看 V0.2.0 更新记录](docs/release-notes/V0.2.0更新记录_2026-07-13.md)。
+
+V0.2.0 已完成 `src/` 布局迁移和桌面启动入口，但 Step 012 的 Windows 独立发布包尚未构建；当前源码运行仍需 Python 3.11 或以上版本。
 
 当前 MVP 已按 [《机播方案整理软件需求文档》](docs/requirements/机播方案整理软件_需求文档.md) 完成核心闭环：
 
@@ -11,44 +13,41 @@
 - 总表：生成统一 `master_layout_table`。
 - 材料：支持不导入材料、按清单顺序填入、按田间编号匹配。
 - 输出：生成单一 `{out_prefix}_机播方案.xlsx`。
-- 界面：提供 Streamlit 本地网页界面。
-- 命令行：保留 `machine_sowing_plan_generator.py` 兼容入口，并新增 `python -m machine_sow.cli`。
+- 界面：提供 Streamlit 本地网页界面和只监听 `127.0.0.1` 的桌面启动入口。
+- 命令行：提供 `machine-sow`、`python -m machine_sow`，并保留根目录兼容入口。
 
 ## 安装依赖
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install -e .
 ```
 
-## 低成本发布包使用方式
+开发和测试环境：
 
-如果只是给使用者试用，不需要安装开发依赖。发布包内包含：
+```bash
+python -m pip install -e ".[dev]"
+```
 
-- `start_windows.bat`：Windows 双击启动。
-- `start_mac.command`：Mac 双击启动。
-- `requirements-runtime.txt`：运行软件需要的最小依赖。
-- `发布包使用说明.txt`：面向普通使用者的说明。
-
-使用者需要先安装 Python 3.10 或以上版本。首次运行需要联网安装依赖，之后双击启动脚本会打开本地网页界面。关闭启动脚本所在的命令窗口或终端窗口，软件也会停止运行。
+版本号、Python 要求以及运行、开发、构建依赖均以 `pyproject.toml` 为唯一配置来源。V0.1.2 的低成本发布脚本已经退出当前运行结构，旧说明仅在 [历史使用说明](docs/user-guide/V0.1.2_旧版低成本发布包使用说明.txt) 中归档。
 
 ## 命令行使用
 
 不导入材料：
 
 ```bash
-python -m machine_sow.cli --field-start 左上 --field-mode serpentine --machine-start 左上 --port-count 2 --length 55 --width 99 --out-prefix S50
+machine-sow --field-start 左上 --field-mode serpentine --machine-start 左上 --port-count 2 --length 55 --width 99 --out-prefix S50
 ```
 
 按清单顺序导入材料：
 
 ```bash
-python -m machine_sow.cli --field-start 左上 --field-mode row_restart --machine-start 右上 --port-count 2 --length 55 --width 99 --material-file materials.xlsx --material-mode sequential --material-name-col 材料名称 --out-prefix S50
+python -m machine_sow --field-start 左上 --field-mode row_restart --machine-start 右上 --port-count 2 --length 55 --width 99 --material-file materials.xlsx --material-mode sequential --material-name-col 材料名称 --out-prefix S50
 ```
 
 按田间编号匹配材料：
 
 ```bash
-python -m machine_sow.cli --field-start 左上 --field-mode serpentine --machine-start 右上 --port-count 4 --length 55 --width 99 --material-file materials.xlsx --material-mode by_field_id --field-id-col 田间编号 --material-name-col 材料名称 --out-prefix S50
+python -m machine_sow --field-start 左上 --field-mode serpentine --machine-start 右上 --port-count 4 --length 55 --width 99 --material-file materials.xlsx --material-mode by_field_id --field-id-col 田间编号 --material-name-col 材料名称 --out-prefix S50
 ```
 
 兼容入口：
@@ -57,10 +56,31 @@ python -m machine_sow.cli --field-start 左上 --field-mode serpentine --machine
 python machine_sowing_plan_generator.py --help
 ```
 
-## 本地网页界面
+## 桌面启动与本地网页界面
+
+安装项目后可使用桌面入口：
 
 ```bash
-python -m streamlit run app_streamlit.py
+machine-sow-desktop
+```
+
+也可直接运行模块：
+
+```bash
+python -m machine_sow.desktop_launcher
+```
+
+启动器优先使用 `127.0.0.1:8501`；端口被占用时自动选择空闲端口。服务就绪后自动打开浏览器，关闭进程即停止软件。如需禁止自动打开浏览器：
+
+```powershell
+$env:MACHINE_SOW_NO_BROWSER = "1"
+python -m machine_sow.desktop_launcher
+```
+
+开发时也可直接启动 Streamlit：
+
+```bash
+python -m streamlit run src/machine_sow/web_app.py
 ```
 
 打开 Streamlit 显示的本地地址后，可输入地块参数、上传材料清单、预览地图并下载 Excel 工作簿。
@@ -92,7 +112,7 @@ python -m streamlit run app_streamlit.py
 python -m pytest
 ```
 
-当前测试覆盖核心编号、虚拟列、双口/四口机播、材料导入、Excel 输出、CLI 和 Streamlit 入口。
+当前测试覆盖 192 种受支持的布局属性组合，以及材料导入、Excel 输出、CLI、Streamlit AppTest、桌面启动器端口/代理/路径边界。
 
 ## 数据管理
 

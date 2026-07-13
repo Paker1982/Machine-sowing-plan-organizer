@@ -8,11 +8,11 @@
 
 - 唯一工作根：`X:\Dropbox\个人工作\Machine_sow`。
 - GitHub 仓库：`Paker1982/Machine-sowing-plan-organizer`。
-- 当前已发布版本：`V0.1.2`。
+- 当前源码版本：`V0.2.0`；对外可用的最近历史发布包仍为 `V0.1.2`。
 - V0.1.2 发布基线、Step 010 开始时的 `HEAD`：`3575481f1deaf3f96c883ac0670bf88b0abc3253`。
-- 最新已发布标签：`step-009-v0.1.2-release-package`。
+- 最新源码阶段标签：`step-011-v0.2.0-src-migration`；最近历史发布包标签为 `step-009-v0.1.2-release-package`。
 - 当前实施分支：`codex/v0.2.0-release-copyright`。
-- 当前分支目标：完成 V0.2.0 即点即用发布与软著申请材料；Step 010 只整理工作区边界，未来版本构建、测试、发布和软著材料尚未完成验证。
+- 当前分支目标：完成 V0.2.0 即点即用发布与软著申请材料；Step 011 已完成源码布局和运行入口迁移，Step 012 独立发布包及后续软著材料尚未构建或验收。
 - 项目目标：把田间空间位置、田间编号、机播路径、投种口编号和可选材料清单统一整理成可复核的 Excel 工作簿，并提供本地 Streamlit 界面和 CLI。
 
 核心不是“上传 Excel 预览”，而是稳定生成和导出：
@@ -28,20 +28,21 @@
 
 ## 工程入口
 
-- `machine_sow/plan.py`：统一编排入口，`generate_plan()` 生成 `PlanResult`。
-- `machine_sow/core.py`：田间编号、机播编号、虚拟列、投种口方向规则。
-- `machine_sow/layout.py`：`master_layout_table` 及对应表、装种顺序表、地图矩阵派生。
-- `machine_sow/materials.py`：材料清单读取、`sequential` 和 `by_field_id` 挂接、异常材料归集。
-- `machine_sow/excel_io.py`：单一 Excel 工作簿导出，`machine_id` 以文本格式保存。
-- `machine_sow/cli.py`：命令行入口。
-- `machine_sowing_plan_generator.py`：兼容入口，只转调 `machine_sow.cli.main()`。
-- `app_streamlit.py`：本地 Streamlit 界面，只负责输入、预览和下载，不承载业务规则。
+- `src/machine_sow/plan.py`：统一编排入口，`generate_plan()` 生成 `PlanResult`。
+- `src/machine_sow/core.py`：田间编号、机播编号、虚拟列、投种口方向规则。
+- `src/machine_sow/layout.py`：`master_layout_table` 及对应表、装种顺序表、地图矩阵派生。
+- `src/machine_sow/materials.py`：材料清单读取、`sequential` 和 `by_field_id` 挂接、异常材料归集。
+- `src/machine_sow/excel_io.py`：单一 Excel 工作簿导出，`machine_id` 以文本格式保存。
+- `src/machine_sow/cli.py` 与 `src/machine_sow/__main__.py`：命令行入口。
+- `src/machine_sow/web_app.py`：本地 Streamlit 界面，只负责输入、预览和下载，不承载业务规则。
+- `src/machine_sow/desktop_launcher.py`：同进程启动 Streamlit、选择回环端口、健康检查并按需打开浏览器。
+- `machine_sowing_plan_generator.py`：兼容入口，只把根目录的 `src/` 加入模块路径并转调 `machine_sow.cli.main()`。
 
 后续新增功能优先复用 `generate_plan()` 和 `save_workbook()`，不要在 CLI 或 Streamlit 中另写一套业务逻辑。
 
 ## 已完成能力
 
-- 从原始 `machine_sowing_plan_generator.py` 拆出 Python 包 `machine_sow`。
+- 运行包已迁移到标准 `src/machine_sow/` 布局。
 - 保留原脚本作为兼容入口。
 - 支持四个田间编号起点：左上、右上、左下、右下。
 - 支持田间编号模式：`serpentine`、`row_restart`。
@@ -50,8 +51,9 @@
 - 支持不导入材料、`sequential` 材料导入、`by_field_id` 材料导入。
 - 支持材料不足、超量、重复、缺失、非法、超范围的检查报告。
 - 输出单一 `{out_prefix}_机播方案.xlsx`。
-- 提供 `app_streamlit.py` 本地界面。
-- 提供 V0.1.2 低成本发布包所需的最小运行依赖、Windows/Mac 启动脚本和普通用户说明。
+- 提供 `src/machine_sow/web_app.py` 本地界面和 `machine-sow-desktop` 桌面入口。
+- `pyproject.toml` 是版本号、Python 要求、依赖、打包发现和命令入口的唯一配置来源。
+- V0.1.2 低成本脚本已从当前运行结构移除，其普通用户说明已移入 `docs/user-guide/` 作为历史归档。
 - 建立 `docs/dev-log/` 开发日志和 `docs/release-notes/` 更新记录。
 
 ## V0.1.2 已发布基线
@@ -76,15 +78,17 @@
 ```bash
 python -m pytest
 python machine_sowing_plan_generator.py --help
-python -m machine_sow.cli --help
+python -m machine_sow --help
+python -m machine_sow.desktop_launcher --help
 ```
 
-V0.1.2 / Step 009 最近一次完整验证记录：
+V0.2.0 / Step 011 最近一次完整验证记录：
 
-- `python -m pytest`：`33 passed`。
+- `python -m pytest -p no:cacheprovider -q`：`234 passed`，其中布局属性组合为 192 项。
 - 兼容入口 help：正常。
-- `python -m machine_sow.cli --help`：正常。
-- 源码目录和 V0.1.2 发布包目录的 Streamlit HTTP 访问均返回 200。
+- `python -m machine_sow --help` 与桌面入口 help：正常。
+- Streamlit AppTest 无异常、无 `use_container_width` 弃用用法。
+- 桌面启动器验证了回环监听选项、8501 冲突选端口、绕过代理的真实本地 HTTP 健康检查和源码/冻结路径。
 
 核心算法或材料逻辑改动后，不能只靠人工看 Excel，必须补充或更新自动测试。
 
@@ -130,9 +134,10 @@ V0.1.2 / Step 009 最近一次完整验证记录：
 - 不要把 `status`、`note` 等技术字段重新暴露到普通业务表。
 - 不要直接依赖人工看 Excel，必须保留自动测试。
 
-## V0.2.0 实施目标（尚未完成）
+## V0.2.0 实施状态
 
-- 让非开发用户收到分享包后可直接启动，减少或消除手动安装 Python 与依赖的步骤。
+- Step 011 已完成 `src/` 布局、版本单一来源、运行依赖锁定、CLI/桌面入口和 UI 兼容清理。
+- Step 012 尚未构建 Windows 独立发布包；当前不能宣称非开发用户已经可以免 Python 直接启动。
 - 在最终 V0.2.0 源码和发布形态冻结、验证后，重新生成软著申请材料，不修改 V0.1.2 历史底稿。
 - 版本号、源程序清单、说明书、发布包和软著材料必须以同一已验证提交为准。
 - 在构建、完整测试、实际启动检查和软著材料验收完成前，不把这些目标描述为已交付。

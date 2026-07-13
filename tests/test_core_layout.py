@@ -10,6 +10,25 @@ from machine_sow.core import (
 from machine_sow.layout import build_master_layout_table
 
 
+@pytest.mark.parametrize("length,width", [(1, 1), (3, 5), (4, 6)])
+@pytest.mark.parametrize("field_start", ["左上", "右上", "左下", "右下"])
+@pytest.mark.parametrize("field_mode", ["serpentine", "row_restart"])
+@pytest.mark.parametrize("machine_start", ["左上", "右上", "左下", "右下"])
+@pytest.mark.parametrize("port_count", [2, 4])
+def test_all_192_supported_layout_combinations_preserve_capacity_and_unique_ids(
+    length, width, field_start, field_mode, machine_start, port_count
+):
+    field_matrix = generate_field_numbers(length, width, field_start, field_mode)
+    machine_matrix = generate_machine_numbers(length, width, machine_start, port_count)
+
+    field_ids = [value for row in field_matrix for value in row]
+    machine_ids = [value for row in machine_matrix for value in row]
+    assert sorted(field_ids) == list(range(1, length * width + 1))
+    assert len(machine_ids) == length * width
+    assert len(set(machine_ids)) == length * width
+    assert all(1 <= parse_machine_id(value)[1] <= port_count for value in machine_ids)
+
+
 def test_generate_field_numbers_serpentine_left_top():
     assert generate_field_numbers(3, 4, "左上", "serpentine") == [
         [1, 2, 3, 4],

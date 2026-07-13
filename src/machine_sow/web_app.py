@@ -6,6 +6,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from machine_sow import __version__
 from machine_sow.excel_io import save_workbook
 from machine_sow.plan import generate_plan
 
@@ -22,7 +23,7 @@ MATERIAL_MODE_OPTIONS = {
 def main() -> None:
     st.set_page_config(page_title="机播方案整理软件", layout="wide")
     st.title("机播方案整理软件")
-    st.caption("根据田间编号规则、机播规则和可选材料清单生成机播地图与装种顺序表")
+    st.caption(f"V{__version__} · 根据田间编号规则、机播规则和可选材料清单生成机播地图与装种顺序表")
 
     with st.sidebar:
         st.header("地块参数")
@@ -59,7 +60,7 @@ def main() -> None:
                 material_name_col = st.selectbox("材料名称列", columns)
                 if material_mode == "by_field_id":
                     field_id_col = st.selectbox("田间编号列", columns)
-                st.dataframe(material_df.head(20), use_container_width=True)
+                st.dataframe(material_df.head(20), width="stretch")
             except Exception as exc:  # pragma: no cover - UI path
                 st.error(f"材料清单读取失败：{exc}")
                 material_df = None
@@ -86,10 +87,10 @@ def main() -> None:
     col_a, col_b = st.columns(2)
     with col_a:
         st.markdown("**田间编号地图**")
-        st.dataframe(_matrix_preview(preview_result.field_matrix), use_container_width=True, height=260)
+        st.dataframe(_matrix_preview(preview_result.field_matrix), width="stretch", height=260)
     with col_b:
         st.markdown("**机播编号地图**")
-        st.dataframe(_matrix_preview(preview_result.machine_matrix), use_container_width=True, height=260)
+        st.dataframe(_matrix_preview(preview_result.machine_matrix), width="stretch", height=260)
 
     st.markdown("**检查摘要**")
     summary = {
@@ -98,7 +99,7 @@ def main() -> None:
         "未安排材料": len(preview_result.unassigned_df),
         "空位": int((preview_result.layout_df["status"] == "empty_no_material").sum()),
     }
-    st.dataframe(pd.DataFrame([summary]), use_container_width=True)
+    st.dataframe(pd.DataFrame([summary]), width="stretch")
 
     if st.button("生成机播方案", type="primary"):
         workbook_bytes = _build_workbook_bytes(preview_result, out_prefix)

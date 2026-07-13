@@ -1,52 +1,110 @@
+import os
+import subprocess
+import sys
+import tomllib
 from pathlib import Path
-
-from machine_sow import __version__
 
 
 ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = ROOT / "src" / "machine_sow"
 
 
-def test_low_cost_release_files_are_present():
-    expected_files = [
-        "requirements-runtime.txt",
-        "start_windows.bat",
-        "start_mac.command",
-        "发布包使用说明.txt",
+def _subprocess_env():
+    env = os.environ.copy()
+    env.update(PYTHONPATH=str(ROOT / "src"), PYTHONIOENCODING="utf-8")
+    return env
+
+
+def test_project_uses_src_layout_and_removes_legacy_runtime_files():
+    expected_modules = {
+        "__init__.py",
+        "__main__.py",
+        "cli.py",
+        "core.py",
+        "desktop_launcher.py",
+        "excel_io.py",
+        "layout.py",
+        "materials.py",
+        "models.py",
+        "plan.py",
+        "web_app.py",
+    }
+
+    assert {path.name for path in PACKAGE.glob("*.py")} == expected_modules
+    for legacy_path in (
+        ROOT / "machine_sow",
+        ROOT / "app_streamlit.py",
+        ROOT / "requirements.txt",
+        ROOT / "requirements-runtime.txt",
+        ROOT / "start_windows.bat",
+        ROOT / "start_mac.command",
+        ROOT / "发布包使用说明.txt",
+    ):
+        assert not legacy_path.exists(), legacy_path
+    assert (ROOT / "docs" / "user-guide" / "V0.1.2_旧版低成本发布包使用说明.txt").is_file()
+
+
+def test_pyproject_is_the_single_version_and_dependency_configuration():
+    with (ROOT / "pyproject.toml").open("rb") as handle:
+        config = tomllib.load(handle)
+
+    project = config["project"]
+    assert project["version"] == "0.2.0"
+    assert project["requires-python"] == ">=3.11"
+    assert project["dependencies"] == [
+        "streamlit==1.58.0",
+        "pandas==2.3.2",
+        "openpyxl==3.1.5",
+    ]
+    assert project["optional-dependencies"] == {
+        "dev": ["pytest==9.1.1"],
+        "build": ["pyinstaller==6.21.0"],
+    }
+    assert project["scripts"] == {
+        "machine-sow": "machine_sow.cli:main",
+        "machine-sow-desktop": "machine_sow.desktop_launcher:main",
+    }
+    assert config["tool"]["setuptools"]["package-dir"] == {"": "src"}
+    assert config["tool"]["setuptools"]["packages"]["find"]["where"] == ["src"]
+    assert config["tool"]["pytest"]["ini_options"] == {
+        "pythonpath": ["src"],
+        "testpaths": ["tests"],
+    }
+
+
+def test_source_checkout_version_comes_from_pyproject_without_a_literal_copy():
+    init_source = (PACKAGE / "__init__.py").read_text(encoding="utf-8")
+    assert '"0.2.0"' not in init_source
+
+    completed = subprocess.run(
+        [sys.executable, "-c", "import machine_sow; print(machine_sow.__version__)"],
+        cwd=ROOT,
+        env=_subprocess_env(),
+        text=True,
+        encoding="utf-8",
+        capture_output=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.strip() == "0.2.0"
+
+
+def test_compatibility_bridge_and_module_entrypoints_show_help():
+    commands = [
+        [sys.executable, str(ROOT / "machine_sowing_plan_generator.py"), "--help"],
+        [sys.executable, "-m", "machine_sow", "--help"],
+        [sys.executable, "-m", "machine_sow.desktop_launcher", "--help"],
     ]
 
-    missing = [name for name in expected_files if not (ROOT / name).is_file()]
-
-    assert missing == []
-
-
-def test_runtime_requirements_do_not_include_test_dependencies():
-    requirements = [
-        line.strip()
-        for line in (ROOT / "requirements-runtime.txt").read_text(encoding="utf-8").splitlines()
-        if line.strip() and not line.startswith("#")
-    ]
-
-    assert requirements == ["streamlit", "pandas", "openpyxl"]
-    assert "pytest" not in requirements
-
-
-def test_release_launchers_run_streamlit_with_runtime_requirements():
-    windows = (ROOT / "start_windows.bat").read_text(encoding="utf-8")
-    mac = (ROOT / "start_mac.command").read_text(encoding="utf-8")
-
-    for script in (windows, mac):
-        assert "requirements-runtime.txt" in script
-        assert "streamlit run app_streamlit.py" in script
-
-    assert "python " in windows
-    assert "python3" in mac
-
-
-def test_release_docs_and_version_are_updated():
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    release_help = (ROOT / "发布包使用说明.txt").read_text(encoding="utf-8")
-
-    assert __version__ == "0.1.2"
-    assert "当前版本：`V0.1.2`。" in readme
-    assert "低成本发布包" in readme
-    assert "首次运行需要联网安装依赖" in release_help
+    for command in commands:
+        completed = subprocess.run(
+            command,
+            cwd=ROOT,
+            env=_subprocess_env(),
+            text=True,
+            encoding="utf-8",
+            capture_output=True,
+            check=False,
+        )
+        assert completed.returncode == 0, completed.stderr
+        assert "usage:" in completed.stdout
