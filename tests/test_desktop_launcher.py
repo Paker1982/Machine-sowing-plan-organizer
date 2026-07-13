@@ -19,6 +19,7 @@ def test_streamlit_options_are_loopback_only_and_disable_side_effects():
     options = _launcher()._streamlit_options(8612)
 
     assert options == {
+        "global.developmentMode": False,
         "server.address": "127.0.0.1",
         "server.port": 8612,
         "server.headless": True,
@@ -85,19 +86,27 @@ def test_no_browser_mode_runs_streamlit_in_the_current_process(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["machine-sow-desktop"])
     monkeypatch.setattr(launcher, "_available_port", lambda: 8501)
     monkeypatch.setattr(launcher.webbrowser, "open", opened.append)
-    monkeypatch.setattr(launcher.bootstrap, "run", lambda *args: calls.append(args))
+    monkeypatch.setattr(
+        launcher.bootstrap,
+        "load_config_options",
+        lambda flag_options: calls.append(("load", flag_options)),
+    )
+    monkeypatch.setattr(launcher.bootstrap, "run", lambda *args: calls.append(("run", *args)))
 
     launcher.main()
 
     assert opened == []
     assert calls == [
+        ("load", launcher._streamlit_options(8501)),
         (
+            "run",
             str(ROOT / "src" / "machine_sow" / "web_app.py"),
             False,
             [],
             launcher._streamlit_options(8501),
         )
     ]
+    assert calls[0][1] is calls[1][4]
 
 
 def test_startup_failure_prints_chinese_error_and_exits_without_traceback(monkeypatch, capsys):

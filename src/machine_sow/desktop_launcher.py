@@ -20,6 +20,7 @@ DEFAULT_PORT = 8501
 
 def _streamlit_options(port: int) -> dict[str, object]:
     return {
+        "global.developmentMode": False,
         "server.address": HOST,
         "server.port": port,
         "server.headless": True,
@@ -80,7 +81,9 @@ def main() -> None:
         threading.Thread(target=_open_browser_when_ready, args=(url,), daemon=True).start()
 
     try:
-        bootstrap.run(str(_app_path()), False, [], _streamlit_options(port))
+        options = _streamlit_options(port)
+        bootstrap.load_config_options(options)
+        bootstrap.run(str(_app_path()), False, [], options)
     except Exception as exc:
         print(f"软件启动失败：{exc}", file=sys.stderr)
         raise SystemExit(1) from None

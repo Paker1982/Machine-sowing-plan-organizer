@@ -4,7 +4,7 @@
 
 当前源码版本：`V0.2.0`。[查看 V0.2.0 更新记录](docs/release-notes/V0.2.0更新记录_2026-07-13.md)。
 
-V0.2.0 已完成 `src/` 布局迁移和桌面启动入口，但 Step 012 的 Windows 独立发布包尚未构建；当前源码运行仍需 Python 3.11 或以上版本。
+V0.2.0 已完成 `src/` 布局迁移、桌面启动入口和 Windows x64 便携版。源码开发仍需 Python 3.11 或以上版本；普通 Windows 使用者可直接使用便携版，不需要安装 Python。
 
 当前 MVP 已按 [《机播方案整理软件需求文档》](docs/requirements/机播方案整理软件_需求文档.md) 完成核心闭环：
 
@@ -15,6 +15,23 @@ V0.2.0 已完成 `src/` 布局迁移和桌面启动入口，但 Step 012 的 Win
 - 输出：生成单一 `{out_prefix}_机播方案.xlsx`。
 - 界面：提供 Streamlit 本地网页界面和只监听 `127.0.0.1` 的桌面启动入口。
 - 命令行：提供 `machine-sow`、`python -m machine_sow`，并保留根目录兼容入口。
+
+## Windows x64 便携版
+
+交付文件：
+
+- `机播方案整理软件_V0.2.0_Windows_x64.zip`
+- `机播方案整理软件_V0.2.0_Windows_x64_SHA256.txt`
+
+适用于 Windows 10/11 x64。完整解压 ZIP 后，双击目录内的 `机播方案整理软件.exe`；不要只复制 EXE，必须保留同目录的 `_internal/` 和 `普通用户使用说明.txt`。便携版不需要安装 Python、不需要联网、不需要管理员权限，关闭控制台窗口即停止软件。
+
+本版未进行数字签名，Windows 可能显示“未知发布者”或 Microsoft Defender SmartScreen 提示。运行前可先核对 SHA256：
+
+```powershell
+Get-FileHash -Algorithm SHA256 .\机播方案整理软件_V0.2.0_Windows_x64.zip
+```
+
+V0.2.0 最终验收值为 `28a02444b4a79109481d82f7f4880726b447cfcc599fcf77c7ee80296400e44b`。
 
 ## 安装依赖
 
@@ -28,7 +45,7 @@ python -m pip install -e .
 python -m pip install -e ".[dev]"
 ```
 
-版本号、Python 要求以及运行、开发、构建依赖均以 `pyproject.toml` 为唯一配置来源。V0.1.2 的低成本发布脚本已经退出当前运行结构，旧说明仅在 [历史使用说明](docs/user-guide/V0.1.2_旧版低成本发布包使用说明.txt) 中归档。
+项目版本号、Python 要求以及运行、开发、构建依赖均以 `pyproject.toml` 为声明来源；Windows 构建脚本另核对本次发布的 Python 3.11 x64 环境和六项顶层运行、开发、构建包版本。传递依赖仍由构建时解析，未使用完整锁文件，因此不能保证后续重建与当前产物位级完全一致。V0.1.2 的低成本发布脚本已经退出当前运行结构，旧说明仅在 [历史使用说明](docs/user-guide/V0.1.2_旧版低成本发布包使用说明.txt) 中归档。
 
 ## 命令行使用
 
@@ -112,7 +129,7 @@ python -m streamlit run src/machine_sow/web_app.py
 python -m pytest
 ```
 
-当前测试覆盖 192 种受支持的布局属性组合，以及材料导入、Excel 输出、CLI、Streamlit AppTest、桌面启动器端口/代理/路径边界。
+当前完整回归为 244 项，覆盖 192 种受支持的布局属性组合，以及材料导入、Excel 输出、CLI、Streamlit AppTest、桌面启动器端口/代理/路径边界和 Windows 冻结包静态契约；发布包另完成了真实 EXE 启动、受限代理、端口碰撞、解压副本和真实样表验收。
 
 ## 数据管理
 
