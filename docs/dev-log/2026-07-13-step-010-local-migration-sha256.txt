@@ -1,0 +1,9 @@
+15c047b0f60c3cedd58ff897a6493c146f1f5fc9ea62074c2fece610864ae96f  samples/Li&Chen播种计划.xlsx
+532b2355e4da0a1a46b1f364bdf261b482c4ef1a0c36c6d8d5247367986b0a6b  samples/标签打印.xlsx
+dd922af1e7848b9ef9236be6c093586b1ef32a209124bc7b1fee104109bc5b54  legal/software-copyright/V0.1.2_历史底稿/00_申请信息清单.md
+da8fbeaf2359d3e3d45293386d789229b793d49791790582e078c86da6ef2fe1  legal/software-copyright/V0.1.2_历史底稿/01_源程序鉴别材料/源程序_机播方案整理软件_V0.1.2.txt
+5cd271e3e551256382c8686d93acf19ae2b75cf99d89e90745eaf24e96f47843  legal/software-copyright/V0.1.2_历史底稿/01_源程序鉴别材料/源程序_生成说明.md
+852c7bb0207c5eb994d9e88bf778eafb9d3dc58c91fa10d42dc5e1ad24279a8e  legal/software-copyright/V0.1.2_历史底稿/02_文档鉴别材料/操作说明书_机播方案整理软件_V0.1.2.md
+a8bad52d8aae709e2eaf80a5c6a33956c805dfda7c62c828e4f32518324df57e  legal/software-copyright/V0.1.2_历史底稿/03_填表参考/软著登记填表参考.md
+065a5b9e835c21b9617da4a6455948b035fbc24ca81f9d96d57a824dfd59a80c  legal/software-copyright/V0.1.2_历史底稿/04_提交前检查/提交前检查清单.md
+7f6e6af746c1d0d52c7a20ebeab6549287a5bb74bd204f2e998b39bef432057e  legal/software-copyright/V0.1.2_历史底稿/05_私密材料_不进Git/README_此文件夹仅本地保存.md

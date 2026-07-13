@@ -1,32 +1,37 @@
-# Python cache
+# Python bytecode and caches
 __pycache__/
 *.py[cod]
 *$py.class
-
-# Local project metadata
-.superpowers/
-
-# Virtual environments
-.venv/
-venv/
-env/
 
 # Test and coverage outputs
 .pytest_cache/
 .coverage
 htmlcov/
 
+# Root-local tool and worktree metadata
+/.superpowers/
+/.agents/
+/.codex/
+/.worktrees/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
 # Build outputs
-build/
-dist/
+/build/
+/dist/
 *.egg-info/
-*.spec
 
 # Local logs
 *.log
 
-# Local real sample data, not for GitHub
-样表/
+# Local-only data and legal archives
+/local/
+
+# Defense in depth for private copyright-material folders at any depth
+**/05_私密材料_*/
 
 # Generated Excel outputs
 *_机播地图.xlsx
