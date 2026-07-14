@@ -22,6 +22,7 @@ env/
 # Build outputs
 /build/
 /dist/
+/00_最终交付_打开这里/
 *.egg-info/
 
 # Local logs

@@ -10,7 +10,7 @@
 - 发布名固定为 `机播方案整理软件_V0.2.0_Windows_x64`。
 - 发布根只允许 EXE、`_internal/`、普通用户说明三项。
 - 构建与发布只使用 `X:\Dropbox\个人工作\Machine_sow`，不得把 `local/`、真实样表、软著材料、测试或 Git 元数据打入发布包。
-- 完成后更新 README、版本记录和项目记忆；本步骤暂不推送远端。
+- 完成后更新 README、版本记录和项目记忆；Step 012 只在本地冻结，公开推送留到 Step 013 文档收尾后统一进行。
 
 ## 修改文件
 
@@ -83,7 +83,7 @@
 - 活动旧指引精确扫描：陈旧结论 0、旧运行文件指引 0。
 - `git diff --check`：通过；被 Git 跟踪的 `.venv/`、`build/`、`dist/`、`local/` 和 Excel 文件为 0；意外未跟踪文件为 0。
 - PowerShell 构建脚本保留 UTF-8 BOM，所列修改文件行尾无多余空白。
-- 独立规格和代码质量复审在提交前执行；发现的问题必须先修正并重跑完整验证。
+- Step 012 最终提交为 `ad82bf905a66770ebc734bf88354dc9e8699e586`，轻量标签为 `step-012-v0.2.0-windows-release`。
 
 ## 回滚方式
 
@@ -93,4 +93,10 @@
 git switch -c restore-step-011 step-011-v0.2.0-src-migration
 ```
 
-Step 012 计划使用本地轻量标签 `step-012-v0.2.0-windows-release`；当前先完成提交前复核，不推送、合并或移动远端引用。`build/` 和 `dist/` 为可再生成忽略项，可由构建脚本重新产生。
+Step 012 已冻结为本地轻量标签 `step-012-v0.2.0-windows-release`，指向提交 `ad82bf905a66770ebc734bf88354dc9e8699e586`。可非破坏性查看该发布状态：
+
+```bash
+git switch -c restore-step-012 step-012-v0.2.0-windows-release
+```
+
+`build/` 和 `dist/` 为可再生成忽略项，可由构建脚本重新产生。
