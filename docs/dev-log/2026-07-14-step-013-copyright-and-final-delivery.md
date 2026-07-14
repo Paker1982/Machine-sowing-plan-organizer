@@ -63,6 +63,14 @@
 - 顶层入口说明明确 Python 3.11、Streamlit、EXE 打包关系、分享方式、私密材料边界和软著提交前本人确认项。
 - GitHub 只允许源码、测试、非私密文档和配置；`local/`、真实样表、软著材料、构建产物和最终交付副本均不提交。
 
+### 5. GitHub 发布收尾
+
+- 本地 `main` 以 `--ff-only` 从 V0.1.2 基线快进到 Step 013 公开基线 `7ecfdcac9810355a3f338ee7519900c13cc42e3f`，没有强推或改写远端历史。
+- GitHub `main` 已包含 Step 010 至 Step 013 的公开源码、测试、非私密文档和配置；同步发布 `step-010-workspace-reorganization`、`step-011-v0.2.0-src-migration`、`step-012-v0.2.0-windows-release` 和 `step-013-v0.2.0-copyright-delivery`。
+- 推送前审计 48 个已跟踪文件，`local/`、`build/`、`dist/`、`00_最终交付_打开这里/`、Excel 和私密目录命中均为 0。
+- Dropbox 将 261/278 个 loose Git objects 标为重解析文件，导致本地 pack 阶段长时间等待。将 `.git/objects` 标为本地保留，并复制 1.1 MB Git 元数据到本机临时目录后，临时副本 `git fsck --full --no-reflogs` 通过、pack 耗时 0.633 秒；从该副本执行普通 push 成功，远端核对后安全删除临时目录。
+- 独立 `ls-remote` 核对确认远端 `main` 和四个新标签均指向预期提交。
+
 ## 验证
 
 - 软著 PDF 集成检查：5 份 PDF、44 页、44 张 PNG、0 个违规项。
@@ -75,6 +83,7 @@
 - 从 `00_最终交付_打开这里/01_软件运行版/` 实际启动 EXE；在坏代理、空 `NO_PROXY` 和禁止自动打开浏览器条件下，`127.0.0.1:8501/_stcore/health` 返回 200，停止后目标进程和测试端口监听均为 0。
 - 顶层运行版 2,082 个产品文件与 `dist/` 逐文件 SHA256 一致；顶层软著申请目录 29 个文件与正式目录逐文件 SHA256 一致，两个 ZIP 副本哈希也分别一致。
 - Git 忽略检查确认 `local/` 和 `00_最终交付_打开这里/` 均被忽略，二者被跟踪文件数为 0；公开文档陈旧状态语句扫描为 0，`git diff --check` 通过。
+- GitHub 远端引用核对：`main=7ecfdcac9810355a3f338ee7519900c13cc42e3f`，Step 010–013 四个标签全部存在且提交号正确。
 
 ## 回滚方式
 
