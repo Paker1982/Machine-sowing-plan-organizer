@@ -1,6 +1,28 @@
-# 开发日志规范
+# 开发日志索引与规范
 
 本目录用于记录每一步开发过程，便于复核、回滚和继续开发。
+
+## 最新日志（最新优先）
+
+| 步骤 | 日期 | 内容 |
+| --- | --- | --- |
+| Step 015 | 2026-07-15 | [V0.2.0 最终交付刷新与目录导航](2026-07-15-step-015-v0.2.0-delivery-refresh.md) |
+| Step 014 | 2026-07-15 | [V0.2.0 首页打包修复](2026-07-15-step-014-v0.2.0-homepage-hotfix.md) |
+| Step 013 | 2026-07-14 | [V0.2.0 软件著作权材料与最终交付（历史运行包证据）](2026-07-14-step-013-copyright-and-final-delivery.md) |
+| Step 012 | 2026-07-13 | [V0.2.0 Windows 便携版（历史运行包证据）](2026-07-13-step-012-windows-release.md) |
+| Step 011 | 2026-07-13 | [V0.2.0 `src/` 结构迁移](2026-07-13-step-011-src-migration-v0.2.0.md) |
+| Step 010 | 2026-07-13 | [工作区整理](2026-07-13-step-010-workspace-reorganization.md) |
+| Step 009 | 2026-07-06 | [V0.1.2 低成本发布包](2026-07-06-step-009-release-package.md) |
+| Step 008 | 2026-06-25 | [V0.1.1 反馈完善](2026-06-25-step-008-v0.1.1-feedback-polish.md) |
+| Step 007 | 2026-06-24 | [README 与最终检查](2026-06-24-step-007-readme-final-check.md) |
+| Step 006 | 2026-06-24 | [Streamlit 界面](2026-06-24-step-006-streamlit-ui.md) |
+| Step 005 | 2026-06-24 | [Excel 与 CLI](2026-06-24-step-005-excel-cli.md) |
+| Step 004 | 2026-06-24 | [材料清单](2026-06-24-step-004-materials.md) |
+| Step 003 | 2026-06-24 | [核心布局](2026-06-24-step-003-core-layout.md) |
+| Step 002 | 2026-06-24 | [重新对齐 GitHub](2026-06-24-step-002-realign-github.md) |
+| Step 001 | 2026-06-24 | [原始基线与日志制度](2026-06-24-step-001-baseline.md) |
+
+> 注意：Step 012/013 的 `28a…` 运行包缺少首页静态资源，Step 014 的中间 `ef5e…` 运行包缺少 Streamlit 动态运行模块，均只用于历史审计。当前唯一有效运行包为 Step 014 最终 `3f6c…` 包，当前软著和最终交付证据由 Step 015 记录。
 
 ## 文件命名
 
