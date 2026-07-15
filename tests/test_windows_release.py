@@ -40,6 +40,13 @@ def test_pyinstaller_spec_is_onedir_console_and_collects_explicit_inputs() -> No
     assert "collect_all(" not in spec
 
 
+def test_pyinstaller_spec_collects_streamlit_frontend_static_assets_explicitly() -> None:
+    spec = _read(SPEC)
+
+    assert "collect_data_files" in spec
+    assert 'collect_data_files("streamlit", includes=["static/**/*"])' in spec
+
+
 def test_build_script_uses_root_venv_checks_pins_and_writes_locked_outputs() -> None:
     script = _read(BUILD_SCRIPT)
 
@@ -69,6 +76,22 @@ def test_build_script_uses_root_venv_checks_pins_and_writes_locked_outputs() -> 
     assert "机播方案整理软件.exe" in script
     assert "_internal" in script
     assert "普通用户使用说明.txt" in script
+
+
+def test_build_script_verifies_frozen_homepage_not_just_health() -> None:
+    script = _read(BUILD_SCRIPT)
+
+    for required_text in (
+        "MACHINE_SOW_NO_BROWSER",
+        "Start-Process",
+        "/_stcore/health",
+        "/index.html",
+        '<div id="root"></div>',
+        "text/html",
+        "Stop-Process",
+    ):
+        assert required_text in script
+    assert re.search(r"Path\s*=\s*['\"]\/['\"]", script)
 
 
 def test_hash_record_uses_utf8_and_preserves_the_full_chinese_zip_name() -> None:

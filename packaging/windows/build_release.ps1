@@ -83,6 +83,92 @@ if (Test-Path -LiteralPath $DirectUrl) {
     Remove-Item -LiteralPath $DirectUrl -Force
 }
 
+$StreamlitStaticRoot = Join-Path $ReleaseDir "_internal\streamlit\static"
+$StreamlitIndex = Join-Path $StreamlitStaticRoot "index.html"
+if (-not (Test-Path -LiteralPath $StreamlitIndex)) {
+    throw "冻结包缺少 Streamlit 首页：$StreamlitIndex"
+}
+$IndexContent = Get-Content -LiteralPath $StreamlitIndex -Raw
+if ($IndexContent -notmatch '<div id="root"></div>') {
+    throw "Streamlit 首页缺少根节点。"
+}
+$StaticReferences = [regex]::Matches($IndexContent, '(?:src|href)="\./([^\"]+)"')
+foreach ($Reference in $StaticReferences) {
+    $RelativeReference = $Reference.Groups[1].Value.Replace("/", "\")
+    $ReferencedPath = Join-Path $StreamlitStaticRoot $RelativeReference
+    if (-not (Test-Path -LiteralPath $ReferencedPath)) {
+        throw "冻结包缺少 Streamlit 首页引用资源：$RelativeReference"
+    }
+}
+
+$ExePath = Join-Path $ReleaseDir "机播方案整理软件.exe"
+$AcceptanceStdout = Join-Path $BuildRoot "frozen-homepage-acceptance.stdout.log"
+$AcceptanceStderr = Join-Path $BuildRoot "frozen-homepage-acceptance.stderr.log"
+$PreviousNoBrowser = [Environment]::GetEnvironmentVariable("MACHINE_SOW_NO_BROWSER", "Process")
+$FrozenProcess = $null
+try {
+    [Environment]::SetEnvironmentVariable("MACHINE_SOW_NO_BROWSER", "1", "Process")
+    $FrozenProcess = Start-Process -FilePath $ExePath -WorkingDirectory $ReleaseDir -WindowStyle Hidden -RedirectStandardOutput $AcceptanceStdout -RedirectStandardError $AcceptanceStderr -PassThru
+
+    $PortDeadline = (Get-Date).AddSeconds(30)
+    $Port = $null
+    while ((Get-Date) -lt $PortDeadline -and $null -eq $Port -and -not $FrozenProcess.HasExited) {
+        Start-Sleep -Milliseconds 200
+        if (Test-Path -LiteralPath $AcceptanceStdout) {
+            $LaunchOutput = Get-Content -LiteralPath $AcceptanceStdout -Raw -ErrorAction SilentlyContinue
+            if ($LaunchOutput -match 'http://127\.0\.0\.1:(\d+)') {
+                $Port = [int]$Matches[1]
+            }
+        }
+    }
+    if ($null -eq $Port) {
+        $FailureOutput = Get-Content -LiteralPath $AcceptanceStdout, $AcceptanceStderr -Raw -ErrorAction SilentlyContinue
+        throw "无法读取冻结软件监听端口。$FailureOutput"
+    }
+
+    $AcceptanceChecks = @(
+        @{ Path = "/_stcore/health"; ContentType = "text/plain"; Marker = "ok" },
+        @{ Path = "/"; ContentType = "text/html"; Marker = '<div id="root"></div>' },
+        @{ Path = "/index.html"; ContentType = "text/html"; Marker = '<div id="root"></div>' }
+    )
+    foreach ($Check in $AcceptanceChecks) {
+        $CheckDeadline = (Get-Date).AddSeconds(30)
+        $Accepted = $false
+        while ((Get-Date) -lt $CheckDeadline -and -not $Accepted -and -not $FrozenProcess.HasExited) {
+            $Response = $null
+            try {
+                $Request = [System.Net.HttpWebRequest]::Create("http://127.0.0.1:$Port$($Check.Path)")
+                $Request.Proxy = $null
+                $Request.Timeout = 2000
+                $Response = $Request.GetResponse()
+                $Reader = New-Object System.IO.StreamReader($Response.GetResponseStream())
+                try {
+                    $Body = $Reader.ReadToEnd()
+                } finally {
+                    $Reader.Dispose()
+                }
+                $Accepted = [int]$Response.StatusCode -eq 200 -and $Response.ContentType.StartsWith($Check.ContentType) -and $Body.Contains($Check.Marker)
+            } catch {
+                Start-Sleep -Milliseconds 200
+            } finally {
+                if ($null -ne $Response) {
+                    $Response.Dispose()
+                }
+            }
+        }
+        if (-not $Accepted) {
+            throw "冻结软件页面验收失败：$($Check.Path)"
+        }
+    }
+    Write-Output "冻结软件页面验收通过：http://127.0.0.1:$Port"
+} finally {
+    [Environment]::SetEnvironmentVariable("MACHINE_SOW_NO_BROWSER", $PreviousNoBrowser, "Process")
+    if ($null -ne $FrozenProcess -and -not $FrozenProcess.HasExited) {
+        Stop-Process -Id $FrozenProcess.Id -Force
+        Wait-Process -Id $FrozenProcess.Id -ErrorAction SilentlyContinue
+    }
+}
+
 Copy-Item -LiteralPath $GuideSource -Destination $GuideTarget
 
 $ExpectedRootNames = @("机播方案整理软件.exe", "_internal", "普通用户使用说明.txt")

@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from PyInstaller.utils.hooks import copy_metadata
+from PyInstaller.utils.hooks import collect_data_files, copy_metadata
 
 
 ROOT = Path(SPECPATH).resolve().parents[1]
@@ -14,6 +14,7 @@ a = Analysis(
     binaries=[],
     datas=[
         (str(SRC / "machine_sow" / "web_app.py"), "machine_sow"),
+        *collect_data_files("streamlit", includes=["static/**/*"]),
         *copy_metadata("machine-sow"),
         *copy_metadata("streamlit"),
     ],
