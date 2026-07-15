@@ -47,6 +47,12 @@ def test_pyinstaller_spec_collects_streamlit_frontend_static_assets_explicitly()
     assert 'collect_data_files("streamlit", includes=["static/**/*"])' in spec
 
 
+def test_pyinstaller_spec_includes_streamlit_ast_injected_magic_module() -> None:
+    spec = _read(SPEC)
+
+    assert '"streamlit.runtime.scriptrunner.magic_funcs"' in spec
+
+
 def test_build_script_uses_root_venv_checks_pins_and_writes_locked_outputs() -> None:
     script = _read(BUILD_SCRIPT)
 

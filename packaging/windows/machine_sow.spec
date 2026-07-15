@@ -18,7 +18,10 @@ a = Analysis(
         *copy_metadata("machine-sow"),
         *copy_metadata("streamlit"),
     ],
-    hiddenimports=["machine_sow.web_app"],
+    hiddenimports=[
+        "machine_sow.web_app",
+        "streamlit.runtime.scriptrunner.magic_funcs",
+    ],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
