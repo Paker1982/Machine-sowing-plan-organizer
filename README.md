@@ -26,24 +26,11 @@ V0.2.0 已完成 `src/` 布局迁移、桌面启动入口和 Windows x64 便携�
 
 ## Windows x64 便携版
 
-交付文件：
-
 - `机播方案整理软件_V0.2.0_Windows_x64.zip`
-- `机播方案整理软件_V0.2.0_Windows_x64_SHA256.txt`
 
 适用于 Windows 10/11 x64。完整解压 ZIP 后，双击目录内的 `机播方案整理软件.exe`；不要只复制 EXE，必须保留同目录的 `_internal/` 和 `普通用户使用说明.txt`。便携版不需要安装 Python、不需要联网、不需要管理员权限，关闭控制台窗口即停止软件。
 
-本版未进行数字签名，Windows 可能显示“未知发布者”或 Microsoft Defender SmartScreen 提示。运行前可先核对 SHA256：
-
-```powershell
-Get-FileHash -Algorithm SHA256 .\机播方案整理软件_V0.2.0_Windows_x64.zip
-```
-
-当前有效 V0.2.0 运行包 SHA256 为 `3f6cdb49d5d68b320c303431a37b21be6620c65a75fbb6b92992525bee53b5ba`。旧哈希 `28a02444b4a79109481d82f7f4880726b447cfcc599fcf77c7ee80296400e44b` 对应缺少 Streamlit 首页资源的历史缺陷包；旧哈希 `ef5e11764e8d2b91670982fc7d9c6a01fd35eba1a5b6a2a584bc8225795834ee` 对应缺少 Streamlit 动态运行模块的中间修复包。二者均已失效，不得继续分发。
-
-本地工作区另提供统一入口 `00_最终交付_打开这里/`：`01_软件运行版/` 可直接双击 EXE，`02_软件著作权申请文件_刘禹林/` 保存完整申请材料。该入口是本地交付副本，被 Git 忽略，不上传 GitHub。
-
-当前软著申请材料以 Step 014 最终修复提交 `87c673a95c164e09e7dd3bffab74f305395a6e29` 和有效运行包为基线，著作权人署名刘禹林；包含 5 份 DOCX、5 份 PDF、29 文件申请目录和固定清单。软著 ZIP SHA256 为 `0a19582191389a3a58dafac06857cc0421aff4d98981d1f8f2a4ae454d9d4ec6`。身份证明、地址、电话、邮箱、签名和平台流水等信息仍须由刘禹林本人据实补充。
+本版未进行数字签名，Windows 可能显示“未知发布者”或 Microsoft Defender SmartScreen 提示。
 
 ## 安装依赖
 
@@ -143,14 +130,6 @@ python -m pytest
 
 当前完整回归为 247 项，覆盖 192 种受支持的布局属性组合，以及材料导入、Excel 输出、CLI、Streamlit AppTest、桌面启动器端口/代理/路径边界、Windows 冻结包静态契约、真实首页资源契约和 Streamlit 动态运行模块契约；发布包另完成了真实 EXE 启动、真实首页、受限代理、端口碰撞、解压副本和真实样表验收。
 
-## 数据管理
-
-- `local/samples/` 保存本地真实业务样表；整个 `local/` 默认不上传 GitHub。
-- `local/legal/software-copyright/` 保存本地软著历史底稿；历史底稿只归档，不在后续版本中直接改写。
-- 生成的 Excel 输出默认不上传 GitHub。
-- `build/` 和 `dist/` 只保存可再生成的构建、发布产物，默认不上传 GitHub；最终交付验收后会清理，需要时通过构建脚本重建。
-- `00_最终交付_打开这里/` 集中保存可分享运行版和个人软著申请副本，只在本地工作区保留。
-- GitHub 只保存源码、测试、文档和配置。
 
 ## 开发记录
 
