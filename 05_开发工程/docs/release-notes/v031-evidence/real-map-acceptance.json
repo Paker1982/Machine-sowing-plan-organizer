@@ -1,0 +1,144 @@
+{
+  "result": "PASS",
+  "version": "0.3.1",
+  "baseline": "<workspace>/03_试运行报告\\真实地图复测_20260921\\map_pipeline\\真实底图测试工程.sqlite",
+  "checks": [
+    {
+      "name": "基线数量",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "缺种空口守恒",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "材料守恒",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "重算保持小区身份 A",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "重算保持几何材料 A",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "重算保持小区身份 B",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "重算保持几何材料 B",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "重算保持全部装种事件",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "冻结后重算建立新版本",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "A变更不影响锁定B",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "原共边道路不内缩即通过",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "1440x920 面板宽度",
+      "passed": true,
+      "details": {
+        "viewport": 295,
+        "content": 295
+      }
+    },
+    {
+      "name": "1440x920 所有按钮水平可见",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "1280x800 面板宽度",
+      "passed": true,
+      "details": {
+        "viewport": 264,
+        "content": 264
+      }
+    },
+    {
+      "name": "1280x800 所有按钮水平可见",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "计算CRS不被显示摘要改变",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "九张工作表",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "装种表记录数",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "完整CRS导出",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "保存回读身份材料坐标",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "保存回读CRS",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "历史工程未修改",
+      "passed": true,
+      "details": null
+    },
+    {
+      "name": "底图校验一致",
+      "passed": true,
+      "details": null
+    }
+  ],
+  "timings_s": {
+    "recalculate_A": 0.098,
+    "recalculate_B": 0.091,
+    "render_map": 1.202,
+    "export_workbook": 1.546,
+    "save_with_attachments": 7.722,
+    "image_checksum": 4.007
+  },
+  "counts": {
+    "plots": 514,
+    "rows": 1271,
+    "events": 1514
+  },
+  "project": "<workspace>/03_试运行报告\\V0.3.1修复验收_20260922\\真实地图复验\\真实地图修复验收.sqlite",
+  "source_crs": "PROJCS[\"ETRS89 / UTM zone 30N\",GEOGCS[\"ETRS89\",DATUM[\"European_Terrestrial_Reference_System_1989\",SPHEROID[\"GRS 1980\",6378137,298.257222101004,AUTHORITY[\"EPSG\",\"7019\"]],TOWGS84[0,0,0,0,0,0,0],AUTHORITY[\"EPSG\",\"6258\"]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433,AUTHORITY[\"EPSG\",\"9122\"]],AUTHORITY[\"EPSG\",\"4258\"]],PROJECTION[\"Transverse_Mercator\"],PARAMETER[\"latitude_of_origin\",0],PARAMETER[\"central_meridian\",-3],PARAMETER[\"scale_factor\",0.9996],PARAMETER[\"false_easting\",500000],PARAMETER[\"false_northing\",0],UNIT[\"metre\",1,AUTHORITY[\"EPSG\",\"9001\"]],AXIS[\"Easting\",EAST],AXIS[\"Northing\",NORTH],AUTHORITY[\"EPSG\",\"25830\"]]",
+  "screenshot_kind": "source Qt, not packaged EXE"
+}

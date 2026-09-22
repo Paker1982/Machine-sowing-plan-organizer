@@ -1,0 +1,148 @@
+from __future__ import annotations
+
+from contextlib import closing
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import sqlite3
+import tempfile
+import zipfile
+
+from .models import Project
+
+
+def checksum(path: Path) -> str:
+    digest=hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda:f.read(1024*1024),b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+class ProjectStore:
+    """OS-owned byte lock + SQLite transactions. Lock released automatically on process death."""
+    def __init__(self,path: str | Path):
+        self.path=Path(path).resolve()
+        self.path.parent.mkdir(parents=True,exist_ok=True)
+        self.lock_path=self.path.with_suffix(self.path.suffix+".lock")
+        self.lock=self.lock_path.open("a+b")
+        try:
+            if self.lock_path.stat().st_size == 0:
+                self.lock.write(b"0"); self.lock.flush()
+            self.lock.seek(0)
+            if os.name=="nt":
+                import msvcrt
+                msvcrt.locking(self.lock.fileno(),msvcrt.LK_NBLCK,1)
+            else:
+                import fcntl
+                fcntl.flock(self.lock.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except OSError as exc:
+            self.lock.close()
+            raise ValueError("此工程正在被另一实例编辑，请先关闭它。") from exc
+
+    def close(self):
+        if not self.lock.closed:
+            self.lock.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self,*args):
+        self.close()
+
+    def save(self,project: Project) -> None:
+        data=project.to_dict()
+        self._collect_assets(data)
+        existed=self.path.exists()
+        with closing(sqlite3.connect(self.path)) as db:
+            if existed:
+                with closing(sqlite3.connect(self.path.with_suffix(".backup.sqlite"))) as backup:
+                    db.backup(backup)
+            with db:
+                db.execute("CREATE TABLE IF NOT EXISTS project (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)")
+                db.execute("CREATE TABLE IF NOT EXISTS snapshots (revision INTEGER PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL)")
+                payload=json.dumps(data,ensure_ascii=False,allow_nan=False)
+                db.execute("INSERT OR REPLACE INTO project VALUES (1,?)",(payload,))
+                if project.published:
+                    existing=db.execute("SELECT data FROM snapshots WHERE revision=?",(project.revision,)).fetchone()
+                    if existing and existing[0]!=payload:
+                        raise ValueError("不能覆盖已冻结的布局版本。请建立新版本。")
+                    db.execute("INSERT OR IGNORE INTO snapshots VALUES (?,?,?)",(project.revision,payload,datetime.now(timezone.utc).isoformat()))
+
+    def _collect_assets(self,data: dict) -> None:
+        # Content-addressed copies retain originals and make projects movable.
+        refs=([data["image"]] if data.get("image") else [])+data["sources"]
+        for ref in refs:
+            original=Path(ref["path"])
+            if not original.is_absolute():
+                original=self.path.parent/original
+            if original.exists():
+                digest=checksum(original)
+                if ref.get("sha256") and ref["sha256"] != digest:
+                    raise ValueError(f"来源文件已改变，不能把旧材料/坐标记录绑定到新文件：{original.name}。请重新导入或定位原文件。")
+                folder=self.path.parent/(self.path.stem+"_附件")
+                folder.mkdir(exist_ok=True)
+                target=original if original.resolve().parent==folder.resolve() else folder/(digest[:16]+"_"+original.name)
+                if original.resolve()!=target.resolve() and not target.exists():
+                    pending=target.with_suffix(target.suffix+".partial")
+                    shutil.copyfile(original,pending)
+                    os.replace(pending,target)
+                ref["path"]=str(target.relative_to(self.path.parent))
+                ref["sha256"]=digest
+            else:
+                ref["missing"]=True
+
+    def copy_snapshots_from(self,source: ProjectStore) -> None:
+        with closing(sqlite3.connect(source.path)) as old:
+            records=old.execute("SELECT revision,data,created_at FROM snapshots").fetchall()
+        with closing(sqlite3.connect(self.path)) as db,db:
+            for revision,payload,created in records:
+                data=json.loads(payload)
+                for ref in ([data["image"]] if data.get("image") else [])+data["sources"]:
+                    p=Path(ref["path"])
+                    if not p.is_absolute():ref["path"]=str(source.path.parent/p)
+                self._collect_assets(data)
+                db.execute("INSERT OR REPLACE INTO snapshots VALUES (?,?,?)",(revision,json.dumps(data,ensure_ascii=False,allow_nan=False),created))
+
+    def load(self) -> Project:
+        with closing(sqlite3.connect(f"{self.path.as_uri()}?mode=ro",uri=True)) as db:
+            if db.execute("PRAGMA integrity_check").fetchone()[0]!="ok":
+                raise ValueError("工程数据库损坏，请从备份另存恢复。")
+            row=db.execute("SELECT data FROM project WHERE id=1").fetchone()
+        if not row:
+            raise ValueError("文件不包含机播项目。")
+        data=json.loads(row[0])
+        for ref in ([data["image"]] if data.get("image") else [])+data["sources"]:
+            path=Path(ref["path"])
+            if not path.is_absolute(): path=self.path.parent/path
+            ref["path"]=str(path)
+        return Project.from_dict(data)
+
+    def portable(self,target: str | Path) -> Path:
+        target=Path(target)
+        if not self.path.exists(): raise ValueError("请先保存工程。")
+        with closing(sqlite3.connect(self.path)) as db:
+            payload=db.execute("SELECT data FROM project WHERE id=1").fetchone()[0]
+        data=json.loads(payload)
+        refs=([data["image"]] if data.get("image") else [])+data["sources"]
+        paths={self.path}
+        # Include historical attachments referenced by frozen snapshots as well.
+        with closing(sqlite3.connect(self.path)) as db:
+            for (snapshot,) in db.execute("SELECT data FROM snapshots"):
+                old=json.loads(snapshot)
+                refs.extend(([old["image"]] if old.get("image") else [])+old["sources"])
+        for ref in refs:
+            p=self.path.parent/ref["path"]
+            if not p.exists(): raise ValueError(f"缺少附件，不能创建完整便携包：{p.name}")
+            if not p.resolve().is_relative_to(self.path.parent): raise ValueError("请先保存工程，将附件收集到工程目录。")
+            paths.add(p.resolve())
+        pending=target.with_suffix(target.suffix+".partial")
+        manifest={str(p.relative_to(self.path.parent)):checksum(p) for p in paths}
+        with zipfile.ZipFile(pending,"w",zipfile.ZIP_DEFLATED) as z:
+            for p in paths: z.write(p,str(p.relative_to(self.path.parent)))
+            z.writestr("manifest.json",json.dumps(manifest,ensure_ascii=False,indent=2))
+        os.replace(pending,target)
+        return target

@@ -1,0 +1,12 @@
+{
+  "result": "PASS",
+  "plots": 514,
+  "rows": 1271,
+  "events": 1514,
+  "sheets": 9,
+  "revision": 2,
+  "full_crs_preserved": true,
+  "pdf_landscape": true,
+  "completion_marker": true,
+  "export_dir": "03_试运行报告\\V0.3.1修复验收_20260922\\实机操作\\机播结果_v2_20260922_160803"
+}

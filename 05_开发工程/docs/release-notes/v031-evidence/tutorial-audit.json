@@ -1,0 +1,13 @@
+{
+  "result": "PASS",
+  "checks": {
+    "plots_40": true,
+    "rows_80": true,
+    "assigned_40": true,
+    "unassigned_0": true,
+    "row_length_5": true,
+    "unique_ids": true,
+    "events_80": true
+  },
+  "source": "03_试运行报告\\V0.3.1修复验收_20260922\\实机操作\\20米乘10米入门练习.sqlite"
+}

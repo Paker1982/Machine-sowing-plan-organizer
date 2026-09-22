@@ -1,0 +1,116 @@
+[
+  {
+    "name": "01_主窗口.png",
+    "title": "未命名项目 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-0",
+    "date": "2026-09-22T08:02:05.681Z"
+  },
+  {
+    "name": "07_分区参数.png",
+    "title": "未命名项目 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-0",
+    "date": "2026-09-22T08:02:05.720Z"
+  },
+  {
+    "name": "03_坐标详情.png",
+    "title": "真实底图复测_测试布局非实际播种方案 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-1",
+    "date": "2026-09-22T08:02:33.938Z"
+  },
+  {
+    "name": "09_材料表.png",
+    "title": "真实底图复测_测试布局非实际播种方案 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-0",
+    "date": "2026-09-22T08:03:19.626Z"
+  },
+  {
+    "name": "10_装种顺序.png",
+    "title": "真实底图复测_测试布局非实际播种方案 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-0",
+    "date": "2026-09-22T08:04:28.497Z"
+  },
+  {
+    "name": "14_导出完成.png",
+    "title": "真实底图复测_测试布局非实际播种方案 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-1",
+    "date": "2026-09-22T08:09:45.928Z"
+  },
+  {
+    "name": "06_分区与预留.png",
+    "title": "真实底图复测_测试布局非实际播种方案 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-0",
+    "date": "2026-09-22T08:14:47.910Z"
+  },
+  {
+    "name": "11_项目菜单.png",
+    "title": "真实底图复测_测试布局非实际播种方案 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-0",
+    "date": "2026-09-22T08:15:05.988Z"
+  },
+  {
+    "name": "02_矩形案例.png",
+    "title": "* 20米乘10米入门练习 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-0",
+    "date": "2026-09-22T08:19:58.609Z"
+  },
+  {
+    "name": "08_材料映射.png",
+    "title": "* 20米乘10米入门练习 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-1",
+    "date": "2026-09-22T08:21:43.855Z"
+  },
+  {
+    "name": "13_原机播模块.png",
+    "title": "20米乘10米入门练习 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-1",
+    "date": "2026-09-22T08:25:17.874Z"
+  },
+  {
+    "name": "04_普通图片.png",
+    "title": "* 普通图片标定练习 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-0",
+    "date": "2026-09-22T08:28:24.816Z"
+  },
+  {
+    "name": "05_控制点.png",
+    "title": "* 普通图片标定练习 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-1",
+    "date": "2026-09-22T08:29:49.098Z"
+  },
+  {
+    "name": "15_配准检查.png",
+    "title": "* 普通图片标定练习 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-1",
+    "date": "2026-09-22T08:30:15.076Z"
+  },
+  {
+    "name": "16_重开入门工程.png",
+    "title": "* 普通图片标定练习 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-0",
+    "date": "2026-09-22T08:33:29.776Z"
+  },
+  {
+    "name": "17_重开材料.png",
+    "title": "20米乘10米入门练习 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-0",
+    "date": "2026-09-22T08:34:49.819Z"
+  },
+  {
+    "name": "18_取消后保留原布局.png",
+    "title": "* 20米乘10米入门练习 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-0",
+    "date": "2026-09-22T08:38:33.245Z"
+  },
+  {
+    "name": "19_原始GeoTIFF载入.png",
+    "title": "* 原始GeoTIFF载入复验 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-0",
+    "date": "2026-09-22T08:46:52.424Z"
+  },
+  {
+    "name": "20_田界节点编辑完成.png",
+    "title": "* 原始GeoTIFF载入复验 — 田间机播规划 V0.3.1",
+    "screenshotId": "screenshot-0",
+    "date": "2026-09-22T09:09:36.674Z"
+  }
+]

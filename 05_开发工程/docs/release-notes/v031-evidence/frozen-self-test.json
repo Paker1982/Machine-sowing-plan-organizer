@@ -1,0 +1,20 @@
+{
+  "version": "0.3.1",
+  "frozen": true,
+  "A_plots": 40,
+  "A_planting_rows": 80,
+  "AB_sowing_events": 176,
+  "geotiff_preview_shape": [
+    50,
+    50,
+    4
+  ],
+  "performance_plots": 2000,
+  "layout_seconds": 0.4005711999925552,
+  "native_refresh_seconds": 0.4687954999972135,
+  "export_seconds": 3.208659699987038,
+  "network_required": false,
+  "clean_machine_test": false,
+  "real_imagery_accuracy_verified": false,
+  "result": "PASS"
+}
