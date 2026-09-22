@@ -1,0 +1,37 @@
+[
+  {
+    "name": "Machine-sow-v0.3.1-Windows-x64.zip",
+    "sha256": "a421b994a7142c626a4e4cc04738c9975884c1ef1f31f90534264e8f5b1192ac",
+    "size": 149321631
+  },
+  {
+    "name": "Machine-sow-v0.3.1-User-Guide.docx",
+    "sha256": "4abd1bb158388f24d6da2cc1cad8554c457f18d04cf1d110047f5d64e988f50b",
+    "size": 4219811
+  },
+  {
+    "name": "Machine-sow-v0.3.1-Acceptance-Report.docx",
+    "sha256": "2f9053852cae452041f676b1d96120100fb73b8abc1156ad2f40688e0ab89514",
+    "size": 760322
+  },
+  {
+    "name": "Machine-sow-v0.3.1-User-Guide.pdf",
+    "sha256": "5db7113b29888aa8f8fb01b2dde9f7293018905aa162e2bd0a1a29921bf52939",
+    "size": 3331322
+  },
+  {
+    "name": "Machine-sow-v0.3.1-Acceptance-Report.pdf",
+    "sha256": "9b120761e396c3d53d5a71f850f819cb6595e439b6853acdd9aa7f62441a90f0",
+    "size": 1362433
+  },
+  {
+    "name": "CHANGELOG-v0.3.1.md",
+    "sha256": "bda02dd0888403bbeba313e9429cba5b04b2f7f1eb2091678273d1607409b8a7",
+    "size": 1424
+  },
+  {
+    "name": "SHA256SUMS.txt",
+    "size": 609,
+    "sha256": "e2f81acc288ba8c89388e8ce6a833085ebe818b7139bc08c4d4b221e282b82ae"
+  }
+]

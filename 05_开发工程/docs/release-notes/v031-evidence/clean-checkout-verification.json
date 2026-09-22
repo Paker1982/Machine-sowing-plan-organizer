@@ -1,0 +1,19 @@
+{
+  "result": "PASS",
+  "tested_commit": "2d64717eb9b4e1679b6e95fb92eedbe8f703f1fe",
+  "checkout": "Independent local Git clone with tracked files only",
+  "import_verified": "<clean-checkout>/05_开发工程/src/machine_sow/__init__.py",
+  "dependency_environment": "Existing verified Python 3.11 virtual environment on this Windows computer; not a second-machine or fresh-dependency installation test",
+  "tests": 319,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "pytest_elapsed_seconds": 95.28,
+  "checkout_status_after_tests": "clean",
+  "remote_readme_commit_preserved": "4115f1e567b101d63528b71a14dda64840080cba",
+  "tracked_file_count": 131,
+  "forbidden_paths": [],
+  "credential_pattern_findings": [],
+  "files_over_10_MiB": [],
+  "post_test_changes": "Evidence records only; no runtime source, tests, dependencies or build changes"
+}
