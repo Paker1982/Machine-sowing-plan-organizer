@@ -53,3 +53,7 @@ env/
 /05_开发工程/build/
 /05_开发工程/dist/
 /05_开发工程/qa/
+
+# Generated current manuals are distributed through GitHub Release attachments
+/05_开发工程/docs/user-guide/*.docx
+/05_开发工程/docs/user-guide/*.pdf

@@ -1,0 +1,73 @@
+{
+  "description": "Historical development tag to commit mapping; remote step tags retired by the 2026-09-26 documentation cleanup. Commits remain in main history.",
+  "formal_tag_unchanged": {
+    "tag": "v0.3.1",
+    "commit": "be49fa2e0d267cbcfaa43fba6cf05ad063209505"
+  },
+  "tags": [
+    {
+      "tag": "step-000-original-import",
+      "commit": "a5f406ec74aa8770c4279b720abd4d4854e69cf9"
+    },
+    {
+      "tag": "step-001-baseline-and-log-policy",
+      "commit": "6f3c689c1e8bebb9fcc9c05e849131c970482c57"
+    },
+    {
+      "tag": "step-002-realign-github",
+      "commit": "b2738b4c5d26b2dde54dd8e1bbc3a7bd6d1d6ac3"
+    },
+    {
+      "tag": "step-003-core-layout",
+      "commit": "87347fb58fa273e969efdc072a8acc2001d4f727"
+    },
+    {
+      "tag": "step-004-materials",
+      "commit": "82977bbd78c462351e32cf86cc6a68f76852bd4e"
+    },
+    {
+      "tag": "step-005-excel-cli",
+      "commit": "afe1d9a04c0a534a675ff0a6aa043ed11a2d05de"
+    },
+    {
+      "tag": "step-006-streamlit-ui",
+      "commit": "054fd9485e6ee76184ec8df470895ca5f974a6fd"
+    },
+    {
+      "tag": "step-007-readme-final-check",
+      "commit": "6615fd3c4287d71dee5697010998f4073b34a049"
+    },
+    {
+      "tag": "step-008-v0.1.1-feedback-polish",
+      "commit": "1c6dad35136f07a8b0d5a38a87610a269b670d38"
+    },
+    {
+      "tag": "step-009-v0.1.2-release-package",
+      "commit": "3575481f1deaf3f96c883ac0670bf88b0abc3253"
+    },
+    {
+      "tag": "step-010-workspace-reorganization",
+      "commit": "5d924b37f0e7289717d4b6e75f1a70bcdf0c4792"
+    },
+    {
+      "tag": "step-011-v0.2.0-src-migration",
+      "commit": "99bfd3f0439ab9d076f982fc36d8ace0d9df45e5"
+    },
+    {
+      "tag": "step-012-v0.2.0-windows-release",
+      "commit": "ad82bf905a66770ebc734bf88354dc9e8699e586"
+    },
+    {
+      "tag": "step-013-v0.2.0-copyright-delivery",
+      "commit": "7ecfdcac9810355a3f338ee7519900c13cc42e3f"
+    },
+    {
+      "tag": "step-014-v0.2.0-homepage-hotfix",
+      "commit": "87c673a95c164e09e7dd3bffab74f305395a6e29"
+    },
+    {
+      "tag": "step-015-v0.2.0-delivery-refresh",
+      "commit": "d5c45131bccbd0b5081d404189b78c5b66c23ba2"
+    }
+  ]
+}
