@@ -1,0 +1,27 @@
+{
+  "date": "2026-10-08",
+  "baseline": "8827a7d4a2e3c95ba52ed4cf03b93487233d8dc4",
+  "result": "PASS",
+  "environment": {
+    "os": "macOS 27.0.1",
+    "architecture": "arm64",
+    "qt_platform": "offscreen"
+  },
+  "pre_sync_regression": {
+    "tests": 339,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "junit_sha256": "e6f3053518aebb1acc4fa794322c18ab40358185c07608478ea28a56736bd45e",
+  "source_and_packaged_cocoa_self_test": "PASS (existing evidence verified)",
+  "historical_databases": 51,
+  "attachment_references": 83,
+  "missing_attachments": 0,
+  "portable_roundtrip_plots": 40,
+  "notarized": false,
+  "other_mac_tested": false,
+  "intel_mac_tested": false,
+  "field_tested": false,
+  "mac_release_asset_uploaded": false
+}

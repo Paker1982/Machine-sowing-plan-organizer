@@ -1,14 +1,20 @@
 # 田间机播规划软件 V0.3.1
 
-Windows 原生离线桌面软件：导入底图 → 圈定田块和分区 → 排列小区 → 分配材料 → 导出规划图与装种表 → 保存继续编辑。
+原生离线桌面软件，提供 Windows 发布版和 macOS Apple Silicon 本机试用适配：导入底图 → 圈定田块和分区 → 排列小区 → 分配材料 → 导出规划图与装种表 → 保存继续编辑。
 
-**[下载 V0.3.1](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.3.1)** · **[完整图文操作手册](05_开发工程/docs/user-guide/V0.3.1_完整图文操作手册_20260926.md)** · **[练习文件](05_开发工程/docs/user-guide/示例文件/README.md)**
+**[下载 Windows V0.3.1](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.3.1)** · **[完整图文操作手册](05_开发工程/docs/user-guide/V0.3.1_完整图文操作手册_20260926.md)** · **[练习文件](05_开发工程/docs/user-guide/示例文件/README.md)**
 
 ![V0.3.1 原生主窗口](05_开发工程/docs/user-guide/assets/v031/01_主窗口.png)
 
-支持 GeoTIFF、普通图片尺度标定、控制点配准及无底图矩形；A/B 分区可采用不同行长、行距、行数和方向。每小区一份材料，保留前导零、缺种、空口和超量记录；支持双口、四口及原矩形机播模块。直接运行 EXE，不启动网页服务。
+支持 GeoTIFF、普通图片尺度标定、控制点配准及无底图矩形；A/B 分区可采用不同行长、行距、行数和方向。每小区一份材料，保留前导零、缺种、空口和超量记录；支持双口、四口及原矩形机播模块。Windows 版直接运行 EXE，Mac 版使用原生应用；不启动网页服务。
 
-## 开始使用
+## macOS Apple Silicon 适配（2026-10-08）
+
+Mac 适配源码已进入 `main`，覆盖历史 Windows 工程附件路径、中文字体、Command 快捷键、原生菜单与触控板缩放。本机完整离屏回归为 339 项通过，原生窗口及打包自检通过。详见 [适配与验收记录](05_开发工程/docs/release-notes/V0.3.1_Mac适配_20261008.md) 和 [Mac 环境与构建方法](05_开发工程/packaging/macos/README.md)。
+
+本机应用为试用构建，仅使用本地临时签名，尚未 Apple 公证或另一台 Mac / Intel Mac 验证。本次同步源码、构建配置与说明；GitHub Release 暂仍提供原 Windows 包，Mac 应用包尚未上传。
+
+## Windows 开始使用
 
 1. 从发布页下载 `Machine-sow-v0.3.1-Windows-x64-docs-20260926.zip`，完整解压。
 2. 保留 `_internal`，双击“机播方案整理软件.exe”。

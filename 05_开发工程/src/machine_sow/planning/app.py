@@ -6,11 +6,12 @@ import json
 import math
 import os
 from pathlib import Path
+import sys
 import threading
 
 from affine import Affine
 from PySide6.QtCore import Qt, QObject, Signal, Slot, QThread, QTimer, QRectF, QEvent
-from PySide6.QtGui import QAction, QKeySequence, QImage, QPainter, QColor, QPageSize, QPageLayout, QPdfWriter, QFont
+from PySide6.QtGui import QAction, QKeySequence, QImage, QPainter, QColor, QPageSize, QPageLayout, QPdfWriter
 from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBoxLayout,QSplitter,QListWidget,QLabel,
     QPushButton,QFormLayout,QDoubleSpinBox,QSpinBox,QComboBox,QCheckBox,QScrollArea,QTableWidget,QTableWidgetItem,
     QTabWidget,QFileDialog,QMessageBox,QInputDialog,QDialog,QDialogButtonBox,QPlainTextEdit,QLineEdit,QProgressDialog,QToolBar,QSizePolicy)
@@ -27,6 +28,7 @@ from .sowing import generate_plan_from_layout,validate_for_export
 from .export import export_workbook,export_coordinates
 from .canvas import FieldCanvas
 from .dialogs import ImportDialog,LegacyDialog
+from .platform_ui import ui_font
 
 
 class Worker(QObject):
@@ -51,15 +53,22 @@ class MainWindow(QMainWindow):
 
     def _build_ui(self):
         file_menu=self.menuBar().addMenu("项目")
-        for title,callback,shortcut in [("新建",self.new_project,"Ctrl+N"),("打开工程",self.open_project,"Ctrl+O"),("保存",self.save,"Ctrl+S"),
-            ("另存为",self.save_as,"Ctrl+Shift+S"),("从备份另存恢复",self.restore_backup,None),("导出便携项目包",self.portable,None)]:
+        for title,callback,shortcut in [("新建",self.new_project,QKeySequence.New),("打开工程",self.open_project,QKeySequence.Open),("保存",self.save,QKeySequence.Save),
+            ("另存为",self.save_as,QKeySequence.SaveAs),("从备份另存恢复",self.restore_backup,None),("导出便携项目包",self.portable,None)]:
             action=file_menu.addAction(title);action.triggered.connect(callback)
-            if shortcut:action.setShortcut(QKeySequence(shortcut))
+            if shortcut is not None:action.setShortcuts(QKeySequence.keyBindings(shortcut))
         edit=self.menuBar().addMenu("编辑")
-        for title,callback,shortcut in [("撤销",self.undo,"Ctrl+Z"),("重做",self.redo,"Ctrl+Y")]:
-            a=edit.addAction(title);a.triggered.connect(callback);a.setShortcut(shortcut)
-        self.menuBar().addAction("原机播模块",lambda:LegacyDialog(self).exec())
-        self.menuBar().addAction("操作说明",self.help)
+        for title,callback,shortcut in [("撤销",self.undo,QKeySequence.Undo),("重做",self.redo,QKeySequence.Redo)]:
+            a=edit.addAction(title);a.triggered.connect(callback);a.setShortcuts(QKeySequence.keyBindings(shortcut))
+        if sys.platform == "darwin":
+            # Native macOS menu bars expose menus, not standalone top-level commands.
+            self.tools_menu=self.menuBar().addMenu("工具")
+            self.tools_menu.addAction("原机播模块",lambda:LegacyDialog(self).exec())
+            self.help_menu=self.menuBar().addMenu("帮助")
+            self.help_menu.addAction("操作说明",self.help)
+        else:
+            self.menuBar().addAction("原机播模块",lambda:LegacyDialog(self).exec())
+            self.menuBar().addAction("操作说明",self.help)
         tool=QToolBar("地图操作");self.addToolBar(tool)
         for title,callback in [("载入底图",self.load_image),("矩形田块",self.rectangle),("平移/选择",lambda:self.canvas.set_mode("pan")),
             ("画田界",lambda:self.draw("field")),("画分区",lambda:self.draw("region")),("禁种区",lambda:self.draw("禁种区")),
@@ -688,7 +697,7 @@ class MainWindow(QMainWindow):
         painter.setPen(QColor("#164f44"));header_bottom=18.0;header_bounds=[]
         for text,size in [(f"{self.project.name} · 布局 v{self.project.revision} · {len(self.project.all_plots())} 个小区",16),
                           (self.project.coordinate_source+" | "+crs_label(self.project.crs),10)]:
-            painter.setFont(QFont("Microsoft YaHei",size))
+            painter.setFont(ui_font(size))
             flags=Qt.AlignLeft|Qt.TextWrapAnywhere
             bounds=painter.boundingRect(QRectF(25,header_bottom,1750,600),flags,text)
             if bounds.bottom()>500:
@@ -721,9 +730,9 @@ class MainWindow(QMainWindow):
                 bounds=shape.bounds
                 if min(bounds[2]-bounds[0],bounds[3]-bounds[1])*scale>=13:
                     center=transform.map(QPointF(shape.centroid.x,shape.centroid.y))
-                    painter.save();painter.resetTransform();painter.setFont(QFont("Microsoft YaHei",8));painter.setPen(QColor("#142620"))
+                    painter.save();painter.resetTransform();painter.setFont(ui_font(8));painter.setPen(QColor("#142620"))
                     painter.drawText(QRectF(center.x()-40,center.y()-8,80,16),Qt.AlignCenter,str(plot.number));painter.restore()
-        painter.restore();painter.setPen(QColor("#164f44"));painter.setFont(QFont("Microsoft YaHei",10))
+        painter.restore();painter.setPen(QColor("#164f44"));painter.setFont(ui_font(10))
         painter.drawText(25,1110," | ".join(f"{r.name}：{len(r.plots)} 小区 / {r.parameters.rows_per_plot} 行区" for r in self.project.regions))
         distance=10**math.floor(math.log10((xmax-xmin)/5))
         painter.drawLine(25,1140,int(25+distance*scale),1140);painter.drawText(int(35+distance*scale),1145,f"{distance:g} m")

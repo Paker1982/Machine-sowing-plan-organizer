@@ -1,0 +1,74 @@
+[
+  {
+    "path": "05_开发工程/src/machine_sow/desktop_launcher.py",
+    "kind": "modified",
+    "before_sha256": "915e47db448232780c801f6b6eac412c521792feb07605911ab4eb803e305015",
+    "after_sha256": "839e8972a8e188c3fade9dc3eae990f7a3fc28d6ac29bab6a772ae717e1d7f1d"
+  },
+  {
+    "path": "05_开发工程/src/machine_sow/planning/store.py",
+    "kind": "modified",
+    "before_sha256": "d0e5b278545e90a876788731b7cf7d40397beffaa0d1169c956ba63795cd1c60",
+    "after_sha256": "3afaa8f3fa63d398f6b34bc2e2a9cdda69be02d2ae3eae7306b282473e5009a4"
+  },
+  {
+    "path": "05_开发工程/src/machine_sow/planning/app.py",
+    "kind": "modified",
+    "before_sha256": "de9bb4e87111ce0e83a6f113aa2819003a7ad3a809d9acca2e83f10cacb4abdd",
+    "after_sha256": "76f5d0aca6de0d0644e11565c233a57032333a15ca99d2ff83f4d193adc17dbe"
+  },
+  {
+    "path": "05_开发工程/src/machine_sow/planning/canvas.py",
+    "kind": "modified",
+    "before_sha256": "4fb2ea08fede976be7d987a29f9e5f4959b9da7cf36ad7bef6286262740f60a6",
+    "after_sha256": "6032c105c3e973c4d3eab08e583c37910df429cef2574989ac97722e8bb1a4f2"
+  },
+  {
+    "path": "05_开发工程/src/machine_sow/planning/platform_ui.py",
+    "kind": "added",
+    "before_sha256": null,
+    "after_sha256": "712d5a201fe0ccbf7bc53228f58319a7df0b84c74af8700cabedba340f86e695"
+  },
+  {
+    "path": "05_开发工程/tests/test_macos_ui.py",
+    "kind": "added",
+    "before_sha256": null,
+    "after_sha256": "a5a7afeb454e9f1b04c6ff087746e74f450753c12b84747736b0c18de3821282"
+  },
+  {
+    "path": "05_开发工程/tests/test_store_cross_platform.py",
+    "kind": "added",
+    "before_sha256": null,
+    "after_sha256": "1910ff802f6c29226973e7f33f062d54dd2f9914026fc93b3b5bfa0bec3a10de"
+  },
+  {
+    "path": "05_开发工程/packaging/macos/launch.command",
+    "kind": "added",
+    "before_sha256": null,
+    "after_sha256": "afe7c382653bc4695b194f678eb8cb72c844c29b5078f139b28d68b10e8aeafd"
+  },
+  {
+    "path": "05_开发工程/packaging/macos/build.sh",
+    "kind": "added",
+    "before_sha256": null,
+    "after_sha256": "17787f1af0157f17de6e291fd21b6deb61c606631b9590e4ab6ab63227bf8abe"
+  },
+  {
+    "path": "05_开发工程/packaging/macos/machine_sow.spec",
+    "kind": "added",
+    "before_sha256": null,
+    "after_sha256": "65a89b8bcbdf610d26183d7ad692159d829cb43c1b1d36e61f98ffab60fe37b1"
+  },
+  {
+    "path": "05_开发工程/packaging/macos/requirements-lock.txt",
+    "kind": "added",
+    "before_sha256": null,
+    "after_sha256": "38d1aaa0e5e98bbbfdce5284c9c8a869ecf36078da0aa6e92531509477d3218d"
+  },
+  {
+    "path": "05_开发工程/packaging/macos/native_runtime_hook.py",
+    "kind": "added",
+    "before_sha256": null,
+    "after_sha256": "961f5a5e30ed29d7276580ebc1b1731624c94a07b0eb99decaef1078a2282a8c"
+  }
+]

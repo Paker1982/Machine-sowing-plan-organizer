@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import shutil
 import sqlite3
 import tempfile
@@ -20,6 +20,34 @@ def checksum(path: Path) -> str:
         for chunk in iter(lambda:f.read(1024*1024),b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _asset_path(value: str, base: Path) -> Path | None:
+    """Resolve saved references without mistaking a Windows drive for a folder.
+
+    Older projects used the host's path separator in relative attachment paths.
+    Windows absolute, drive-relative and rooted paths have no local equivalent
+    on macOS; keep their original spelling for the user's missing-file recovery.
+    """
+    windows=PureWindowsPath(value)
+    if os.name!="nt" and (windows.drive or value.startswith("\\")):
+        return None
+    path=Path(value.replace("\\","/"))
+    return path if path.is_absolute() else base/path
+
+
+def _asset_refs(data: dict) -> list[dict]:
+    return ([data["image"]] if data.get("image") else [])+data.get("sources",[])
+
+
+def _snapshot_data(payload: str) -> dict:
+    """Compare frozen revisions by content, allowing legacy separator spelling."""
+    data=json.loads(payload)
+    for ref in _asset_refs(data):
+        value=ref["path"]
+        if not PureWindowsPath(value).drive and not value.startswith(("/","\\")):
+            ref["path"]=PurePosixPath(value.replace("\\","/")).as_posix()
+    return data
 
 
 class ProjectStore:
@@ -68,18 +96,15 @@ class ProjectStore:
                 db.execute("INSERT OR REPLACE INTO project VALUES (1,?)",(payload,))
                 if project.published:
                     existing=db.execute("SELECT data FROM snapshots WHERE revision=?",(project.revision,)).fetchone()
-                    if existing and existing[0]!=payload:
+                    if existing and _snapshot_data(existing[0])!=data:
                         raise ValueError("不能覆盖已冻结的布局版本。请建立新版本。")
                     db.execute("INSERT OR IGNORE INTO snapshots VALUES (?,?,?)",(project.revision,payload,datetime.now(timezone.utc).isoformat()))
 
     def _collect_assets(self,data: dict) -> None:
         # Content-addressed copies retain originals and make projects movable.
-        refs=([data["image"]] if data.get("image") else [])+data["sources"]
-        for ref in refs:
-            original=Path(ref["path"])
-            if not original.is_absolute():
-                original=self.path.parent/original
-            if original.exists():
+        for ref in _asset_refs(data):
+            original=_asset_path(ref["path"],self.path.parent)
+            if original is not None and original.is_file():
                 digest=checksum(original)
                 if ref.get("sha256") and ref["sha256"] != digest:
                     raise ValueError(f"来源文件已改变，不能把旧材料/坐标记录绑定到新文件：{original.name}。请重新导入或定位原文件。")
@@ -90,20 +115,20 @@ class ProjectStore:
                     pending=target.with_suffix(target.suffix+".partial")
                     shutil.copyfile(original,pending)
                     os.replace(pending,target)
-                ref["path"]=str(target.relative_to(self.path.parent))
+                ref["path"]=target.relative_to(self.path.parent).as_posix()
                 ref["sha256"]=digest
             else:
                 ref["missing"]=True
 
     def copy_snapshots_from(self,source: ProjectStore) -> None:
-        with closing(sqlite3.connect(source.path)) as old:
+        with closing(sqlite3.connect(f"{source.path.as_uri()}?mode=ro",uri=True)) as old:
             records=old.execute("SELECT revision,data,created_at FROM snapshots").fetchall()
         with closing(sqlite3.connect(self.path)) as db,db:
             for revision,payload,created in records:
                 data=json.loads(payload)
-                for ref in ([data["image"]] if data.get("image") else [])+data["sources"]:
-                    p=Path(ref["path"])
-                    if not p.is_absolute():ref["path"]=str(source.path.parent/p)
+                for ref in _asset_refs(data):
+                    p=_asset_path(ref["path"],source.path.parent)
+                    if p is not None:ref["path"]=str(p)
                 self._collect_assets(data)
                 db.execute("INSERT OR REPLACE INTO snapshots VALUES (?,?,?)",(revision,json.dumps(data,ensure_ascii=False,allow_nan=False),created))
 
@@ -115,34 +140,33 @@ class ProjectStore:
         if not row:
             raise ValueError("文件不包含机播项目。")
         data=json.loads(row[0])
-        for ref in ([data["image"]] if data.get("image") else [])+data["sources"]:
-            path=Path(ref["path"])
-            if not path.is_absolute(): path=self.path.parent/path
-            ref["path"]=str(path)
+        for ref in _asset_refs(data):
+            path=_asset_path(ref["path"],self.path.parent)
+            if path is not None:ref["path"]=str(path)
         return Project.from_dict(data)
 
     def portable(self,target: str | Path) -> Path:
         target=Path(target)
         if not self.path.exists(): raise ValueError("请先保存工程。")
-        with closing(sqlite3.connect(self.path)) as db:
+        with closing(sqlite3.connect(f"{self.path.as_uri()}?mode=ro",uri=True)) as db:
             payload=db.execute("SELECT data FROM project WHERE id=1").fetchone()[0]
         data=json.loads(payload)
-        refs=([data["image"]] if data.get("image") else [])+data["sources"]
+        refs=_asset_refs(data)
         paths={self.path}
         # Include historical attachments referenced by frozen snapshots as well.
-        with closing(sqlite3.connect(self.path)) as db:
+        with closing(sqlite3.connect(f"{self.path.as_uri()}?mode=ro",uri=True)) as db:
             for (snapshot,) in db.execute("SELECT data FROM snapshots"):
                 old=json.loads(snapshot)
-                refs.extend(([old["image"]] if old.get("image") else [])+old["sources"])
+                refs.extend(_asset_refs(old))
         for ref in refs:
-            p=self.path.parent/ref["path"]
-            if not p.exists(): raise ValueError(f"缺少附件，不能创建完整便携包：{p.name}")
+            p=_asset_path(ref["path"],self.path.parent)
+            if p is None or not p.is_file(): raise ValueError(f"缺少附件，不能创建完整便携包：{ref['path']}")
             if not p.resolve().is_relative_to(self.path.parent): raise ValueError("请先保存工程，将附件收集到工程目录。")
             paths.add(p.resolve())
         pending=target.with_suffix(target.suffix+".partial")
-        manifest={str(p.relative_to(self.path.parent)):checksum(p) for p in paths}
+        manifest={p.relative_to(self.path.parent).as_posix():checksum(p) for p in paths}
         with zipfile.ZipFile(pending,"w",zipfile.ZIP_DEFLATED) as z:
-            for p in paths: z.write(p,str(p.relative_to(self.path.parent)))
+            for p in paths: z.write(p,p.relative_to(self.path.parent).as_posix())
             z.writestr("manifest.json",json.dumps(manifest,ensure_ascii=False,indent=2))
         os.replace(pending,target)
         return target

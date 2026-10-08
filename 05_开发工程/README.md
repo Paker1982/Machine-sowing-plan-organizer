@@ -2,7 +2,7 @@
 
 本目录为当前源码、测试及打包配置。软件为 PySide6 原生桌面，旧矩形核心功能和 CLI 保留。
 
-## 开发和测试
+## Windows 开发和测试
 
 在本目录执行，使用项目根目录已有的 `.venv`：
 
@@ -17,6 +17,12 @@
 
 `build_release.ps1` 构建并自检运行包，不自动生成或装入完整手册。正式手册和已验收的软件包从 [V0.3.1 Release](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.3.1) 下载。2026-09-26 发布附件复用已验收 EXE 及运行依赖，只修订文档与配套文件。
 
+## macOS Apple Silicon 开发和测试
+
+使用独立 Python 3.12 arm64 环境，安装 Mac 锁定依赖，再安装本项目。安装、启动、离屏测试和应用构建命令见 [Mac 构建说明](packaging/macos/README.md)。不要复用从 Windows 复制的 `.venv`。
+
+验证范围见 [Mac 适配记录](docs/release-notes/V0.3.1_Mac适配_20261008.md)。当前 Mac 应用为本机试用构建，未公证；原 Windows Release 与 `v0.3.1` 标签保留。
+
 ## 文档与数据
 
 - [完整图文操作手册](docs/user-guide/V0.3.1_完整图文操作手册_20260926.md)：当前在线源稿。
@@ -29,7 +35,7 @@ Word/PDF 与完整真实地图教学工程在本地 `01_当前软件_V0.3.1/使�
 
 ## 验证与构建输出
 
-完整测试为 319 项。干净检出时须保留上一级 `99_历史归档` 中的历史配置与文档；缺少这些文件会使旧版兼容性测试失败。
+原 Windows 发布验收为 319 项；Mac 适配增加 20 项，本机 Qt offscreen 完整回归为 339 项通过。干净检出时须保留上一级 `99_历史归档` 中的历史配置与文档；缺少这些文件会使旧版兼容性测试失败。
 
 真实地图复验工具为 `tools/verify_v031.py`，需传入本地基线工程和新的输出目录。历史 `tools/verify_current_release.py` 仅对应 V0.3.0 包核验；V0.3.1 原发布证据位于 `docs/release-notes/v031-evidence`。
 

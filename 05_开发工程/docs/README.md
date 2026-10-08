@@ -1,5 +1,8 @@
 # 开发文档与用户说明
 
+- [Mac 适配与验收记录（2026-10-08）](release-notes/V0.3.1_Mac适配_20261008.md)
+- [Mac 环境、启动与构建](../packaging/macos/README.md)
+
 - [V0.3.1 完整图文操作手册（2026-09-26 修订）](user-guide/V0.3.1_完整图文操作手册_20260926.md)
 - [正式 Word](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.3.1/Machine-sow-v0.3.1-User-Guide-docs-20260926.docx) · [正式 PDF](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.3.1/Machine-sow-v0.3.1-User-Guide-docs-20260926.pdf) · [软件下载](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.3.1)
 - [轻量练习文件及使用方法](user-guide/示例文件/README.md)

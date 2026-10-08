@@ -13,12 +13,12 @@ def main():
     parser.add_argument("--self-test",metavar="DIRECTORY",help="执行原生窗口与空间模块验收并保存证据")
     args=parser.parse_args()
     from PySide6.QtWidgets import QApplication
-    from PySide6.QtGui import QFont
     from PySide6.QtCore import QTimer, Qt
     from machine_sow.planning.app import MainWindow
+    from machine_sow.planning.platform_ui import ui_font
     app=QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("田间机播规划");app.setOrganizationName("MachineSow")
-    app.setFont(QFont("Microsoft YaHei",10));app.setStyle("Fusion")
+    app.setFont(ui_font(10));app.setStyle("Fusion")
     window=MainWindow()
     if args.self_test:
         target=Path(args.self_test).resolve();target.mkdir(parents=True,exist_ok=True)

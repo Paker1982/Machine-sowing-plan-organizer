@@ -121,8 +121,14 @@ class FieldCanvas(QGraphicsView):
         else:self.polygonFinished.emit(mode,points)
 
     def wheelEvent(self,event):
-        factor=1.25 if event.angleDelta().y()>0 else .8
+        # Trackpads emit small deltas and zero-delta gesture phase events.
+        # Keep a mouse-wheel notch at 1.25x without turning every small move into one.
+        delta=event.angleDelta().y() or event.pixelDelta().y()
+        if not delta:
+            event.ignore();return
+        factor=1.25**max(-4.0,min(4.0,delta/120.0))
         self.scale(factor,factor);self.viewportChanged.emit()
+        event.accept()
 
     def fit_all(self):
         rect=self.scene().sceneRect()
