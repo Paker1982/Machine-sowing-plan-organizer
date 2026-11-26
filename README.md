@@ -1,10 +1,10 @@
 # 田间机播规划软件 V0.4.0
 
-V0.4.0 源码采用四步规划界面。修改参数后，点右下角“一键排列当前分区”即可应用并重排。地图快捷键、分区切换和操作变化见[界面更新记录](05_开发工程/docs/dev-log/2026-11-26-ui-workflow-round1.md)。下方下载和图文手册对应 V0.3.1。
+**[下载 Windows x64 版（ZIP）](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.4.0/Machine-sow-v0.4.0-Windows-x64.zip)** · **[下载 Mac 版（Apple 芯片，ZIP）](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.4.0/Machine-sow-v0.4.0-macOS-arm64.zip)**
 
-原生离线桌面软件，提供 Windows 发布版和 macOS Apple Silicon 本机试用适配：导入底图 → 圈定田块和分区 → 排列小区 → 分配材料 → 导出规划图与装种表 → 保存继续编辑。
+这款离线桌面软件可用于规划田块和分区、排列小区、分配材料，并导出规划图与装种表。V0.4.0 采用四步规划界面。修改参数后，点击右下角“一键排列当前分区”即可应用并重排。
 
-**[下载 Windows V0.3.1](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.3.1)** · **[完整图文操作手册](05_开发工程/docs/user-guide/V0.3.1_完整图文操作手册_20260926.md)** · **[练习文件](05_开发工程/docs/user-guide/示例文件/README.md)**
+[发布说明](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.4.0) · [界面更新记录](05_开发工程/docs/dev-log/2026-11-26-ui-workflow-round1.md) · [V0.3.1 图文操作手册](05_开发工程/docs/user-guide/V0.3.1_完整图文操作手册_20260926.md) · [练习文件](05_开发工程/docs/user-guide/示例文件/README.md)
 
 ![V0.3.1 原生主窗口](05_开发工程/docs/user-guide/assets/v031/01_主窗口.png)
 
@@ -14,16 +14,16 @@ V0.4.0 源码采用四步规划界面。修改参数后，点右下角“一键�
 
 Mac 适配源码已进入 `main`，覆盖历史 Windows 工程附件路径、中文字体、Command 快捷键、原生菜单与触控板缩放。本机完整离屏回归为 339 项通过，原生窗口及打包自检通过。详见 [适配与验收记录](05_开发工程/docs/release-notes/V0.3.1_Mac适配_20261008.md) 和 [Mac 环境与构建方法](05_开发工程/packaging/macos/README.md)。
 
-本机应用为试用构建，仅使用本地临时签名，尚未 Apple 公证或另一台 Mac / Intel Mac 验证。本次同步源码、构建配置与说明；GitHub Release 暂仍提供原 Windows 包，Mac 应用包尚未上传。
+使用 Apple 芯片 Mac 时，解压页面顶部的 Mac 版 ZIP，打开其中的 `.app`。V0.4.0 使用临时签名，尚未经过 Apple 公证。
 
 ## Windows 开始使用
 
-1. 从发布页下载 `Machine-sow-v0.3.1-Windows-x64-docs-20260926.zip`，完整解压。
+1. 从页面顶部下载 `Machine-sow-v0.4.0-Windows-x64.zip`，完整解压。
 2. 保留 `_internal`，双击“机播方案整理软件.exe”。
 3. 按手册第 3 章练习：20×10 米、5 米行长、0.5 米行距、双行区，得到 40 小区和 80 行。
 4. 按现场条件预留道路和地头，核对材料、机具行距、口位和布局版本后导出。
 
-正式说明书：[Word](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.3.1/Machine-sow-v0.3.1-User-Guide-docs-20260926.docx) · [PDF](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.3.1/Machine-sow-v0.3.1-User-Guide-docs-20260926.pdf)。新版共 30 页、17 章，便携软件 ZIP 附轻量练习；真实地图完整教学工程仅在本地 `01_当前软件_V0.3.1/使用说明/配套练习` 提供。
+V0.3.1 图文说明书：[Word](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.3.1/Machine-sow-v0.3.1-User-Guide-docs-20260926.docx) · [PDF](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.3.1/Machine-sow-v0.3.1-User-Guide-docs-20260926.pdf)。手册共 30 页、17 章，配套练习可从页面顶部获取。真实地图完整教学工程仅在本地 `01_当前软件_V0.3.1/使用说明/配套练习` 提供。
 
 ## 软件版本与文档修订
 
