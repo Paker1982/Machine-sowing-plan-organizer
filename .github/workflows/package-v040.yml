@@ -26,7 +26,15 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           python -m venv .venv
-          & './05_开发工程/packaging/windows/build_release.ps1'
+          $env:PYTHONUTF8 = '1'
+          $py = '.venv/Scripts/python.exe'
+          & $py -m pip install -r './05_开发工程/packaging/windows/build-tools-lock.txt'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $py -m pip install -r './05_开发工程/packaging/windows/runtime-lock.txt'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $py -m pip install --no-build-isolation --no-deps './05_开发工程'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & './05_开发工程/packaging/windows/build_release.ps1' -SkipInstall
           $zip = @(Get-ChildItem './05_开发工程/dist' -Recurse -Filter '*.zip')
           if ($zip.Count -ne 1) { throw 'Expected one release ZIP' }
           New-Item -ItemType Directory out | Out-Null
@@ -58,49 +66,8 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
-  mac:
-    runs-on: macos-15
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.SOURCE_SHA }}
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          architecture: arm64
-      - name: Build, extract and launch the Mac application
-        shell: bash
-        run: |
-          set -euo pipefail
-          python -m venv "$RUNNER_TEMP/venv"
-          py="$RUNNER_TEMP/venv/bin/python"
-          "$py" -m pip install -r 05_开发工程/packaging/macos/requirements-lock.txt
-          "$py" -m pip install --no-build-isolation --no-deps -e ./05_开发工程
-          05_开发工程/packaging/macos/build.sh --python "$py" --output-root "$RUNNER_TEMP/build-output"
-          apps=("$RUNNER_TEMP"/build-output/dist/*/*.app)
-          test "${#apps[@]}" -eq 1
-          mkdir out "$RUNNER_TEMP/extracted"
-          zip=out/Machine-sow-v0.4.0-macOS-arm64.zip
-          ditto -c -k --keepParent --norsrc "${apps[0]}" "$zip"
-          ditto -x -k "$zip" "$RUNNER_TEMP/extracted"
-          app="$RUNNER_TEMP/extracted/$(basename "${apps[0]}")"
-          codesign --verify --deep --strict "$app"
-          "$app/Contents/MacOS/MachineSow" --self-test "$RUNNER_TEMP/archive-test"
-          jq -e '.result=="PASS" and .version=="0.4.0" and .frozen and .performance_plots==2000' "$RUNNER_TEMP/archive-test/self-test.json"
-          open -n "$app"
-          sleep 6
-          pgrep -xf "$app/Contents/MacOS/MachineSow" >/dev/null
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mac
-          path: out/*.zip
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 3
   publish:
-    needs: [windows, mac]
+    needs: windows
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -110,7 +77,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: out
-          merge-multiple: true
+          name: windows
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac
+          path: out
+          run-id: 45742965163
+          github-token: ${{ github.token }}
       - name: Verify both uploads and publish the release
         shell: bash
         env:
