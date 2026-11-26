@@ -4,6 +4,10 @@
 
 聊天工作目录为 `/Users/liuyulin/Documents/ChatGPT/machine sow`，本次核验开始时只有一个 main 分支尚无提交的空 Git 仓库；现已补充 README，指向实际项目。项目 Git、资料和历史均以 PRO 目录为准。PRO 未挂载时，先核对卷与目录，不能在空聊天目录初始化替代工程。
 
+## 源码统一与界面第一轮（2026-11-26）
+
+主目录 `05_开发工程` 已快进到 `f1f7145`（含 Mac 适配），**今后只在主目录开发**；`local/Mac适配_20261008/workspace` 只作为历史副本保留。界面第一轮改动（拆分 `app.py`、右侧四步流程、工具栏互斥高亮与快捷键）写在 [开发记录](05_开发工程/docs/dev-log/2026-11-26-ui-workflow-round1.md)。本轮源码版本 V0.4.0，审计与回归结果见同一开发记录。Mac 上可双击 `local/启动最新源码版.command` 直接运行最新源码。
+
 ## Mac 适配与 GitHub 同步（2026-10-08）
 
 在 `local/Mac适配_20261008` 中完成独立 Mac 环境、源码副本和 Apple Silicon 应用，原根目录 `05_开发工程`、Windows 环境、交付包和原始数据保留。适配源码位于 `local/Mac适配_20261008/workspace/05_开发工程`；本次由该副本同步到 GitHub `main`，更新入口与构建说明。后续 Mac 维护使用该副本或 GitHub 当前 `main`；原 Windows 源码目录尚未合入 Mac 适配。

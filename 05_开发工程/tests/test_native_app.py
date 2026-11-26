@@ -159,11 +159,14 @@ def test_long_real_crs_does_not_expand_parameter_panel(window,qtbot,size):
     from PySide6.QtWidgets import QPushButton
     definition=(Path(__file__).parent/'fixtures/real_map_bound_crs.wkt').read_text(encoding='utf-8')
     window.project.crs=definition;window.project.coordinate_source="GeoTIFF 地理元数据（绝对精度未核验）"
-    window.refresh();window.resize(*size);window.show();qtbot.wait(100)
+    window.refresh();window.resize(*size);window.show()
+    for section in (window.workflow.step_field,window.workflow.step_params,window.workflow.step_material,window.workflow.step_export):section.expand(True)
+    qtbot.wait(100)
     scroll=window.parameter_scroll
     assert scroll.widget().width()<=scroll.viewport().width()
     assert scroll.horizontalScrollBar().maximum()==0
     for button in scroll.findChildren(QPushButton):
+        if button.isHidden():continue  # shown only after a failed import
         center=button.mapTo(scroll.widget(),button.rect().center())
         assert 0<=center.x()<scroll.viewport().width(),button.text()
     assert len(window.coordinate_label.text())<220

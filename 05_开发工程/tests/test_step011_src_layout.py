@@ -42,7 +42,7 @@ def test_legacy_release_helpers_are_removed_or_archived() -> None:
 def test_pyproject_is_the_single_release_configuration() -> None:
     data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     project = data["project"]
-    assert project["version"] == "0.3.1"
+    assert project["version"] == "0.4.0"
     assert project["requires-python"] == ">=3.11"
     assert project["dependencies"] == [
         "pandas==2.3.2",

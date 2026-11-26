@@ -17,4 +17,4 @@ a = Analysis(
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="机播方案整理软件", debug=False,
           bootloader_ignore_signals=False, strip=False, upx=False, console=False)
-coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="机播方案整理软件_V0.3.1_Windows_x64")
+coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="机播方案整理软件_V0.4.0_Windows_x64")

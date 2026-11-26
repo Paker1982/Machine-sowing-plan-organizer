@@ -3,11 +3,24 @@ from __future__ import annotations
 import math
 from PySide6.QtCore import Qt, QPointF, Signal, QRectF
 from PySide6.QtGui import QColor, QBrush, QPen, QPolygonF, QPainter, QImage, QPixmap, QTransform
-from PySide6.QtWidgets import QGraphicsView, QGraphicsScene, QGraphicsItem
+from PySide6.QtWidgets import QGraphicsView, QGraphicsScene, QGraphicsItem, QLabel
 from shapely import from_wkt
 
 
 COLORS=["#237f91","#bd7334","#6c62aa","#518148","#b64b6a","#526dab"]
+
+POLYGON_MODES=("field","region","禁种区","道路","地头")
+PAIR_MODES=("measure","scale","direction")
+MODE_LABELS={"pan":"平移/选择","field":"画田界","region":"画分区","禁种区":"画禁种区","道路":"画道路","地头":"画地头",
+             "measure":"测距","scale":"两点尺度标定","direction":"图上两点设置方向","nodes":"编辑节点"}
+
+
+def mode_hint(mode):
+    """One-line instructions for the current map mode, shown on the map and in the status bar."""
+    if mode in POLYGON_MODES:return "左键加点 · 右键或 Enter 完成 · 退格退一点 · Esc 取消"
+    if mode=="nodes":return "拖动橙色节点调整形状 · 右键或 Enter 应用 · Esc 取消"
+    if mode in PAIR_MODES:return "在图上依次点击两点 · Esc 取消"
+    return "拖动平移 · 滚轮缩放 · 点击小区查看"
 
 
 def pen(color,width=1.5):
@@ -21,6 +34,7 @@ class FieldCanvas(QGraphicsView):
     plotSelected=Signal(str)
     positionChanged=Signal(float,float)
     viewportChanged=Signal()
+    modeChanged=Signal(str)
 
     def __init__(self):
         super().__init__()
@@ -35,6 +49,11 @@ class FieldCanvas(QGraphicsView):
         self.plot_items={};self.base_image=None;self.tile=None
         self.scene().selectionChanged.connect(self._selection)
         self.label_mode="编号"
+        # Mode chip on the map: users must always see which tool is active.
+        self.mode_chip=QLabel(self.viewport());self.mode_chip.setObjectName("modeChip")
+        self.mode_chip.setStyleSheet("#modeChip{background:rgba(22,79,68,215);color:white;padding:6px 10px;border-radius:6px;}")
+        self.mode_chip.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.mode_chip.move(10,10);self.mode_chip.hide()
 
     def _selection(self):
         for item in self.scene().selectedItems():
@@ -45,6 +64,13 @@ class FieldCanvas(QGraphicsView):
         self.mode=mode
         self.setDragMode(QGraphicsView.ScrollHandDrag if mode=="pan" else QGraphicsView.NoDrag)
         self.setCursor(Qt.ArrowCursor if mode=="pan" else Qt.CrossCursor)
+        self._update_chip();self.modeChanged.emit(mode)
+
+    def _update_chip(self):
+        if self.mode=="pan":self.mode_chip.hide();return
+        count=f"（已点 {len(self.points)} 点）" if self.mode in POLYGON_MODES+PAIR_MODES else ""
+        self.mode_chip.setText(f"{MODE_LABELS.get(self.mode,self.mode)}{count}\n{mode_hint(self.mode)}")
+        self.mode_chip.adjustSize();self.mode_chip.show();self.mode_chip.raise_()
 
     def cancel_drawing(self):
         for item in self.preview+self.handles:
@@ -69,6 +95,7 @@ class FieldCanvas(QGraphicsView):
             item=self.scene().addEllipse(-4,-4,8,8,pen("#ffffff"),QBrush(QColor("#d5522e")))
             item.setFlag(QGraphicsItem.ItemIgnoresTransformations);item.setPos(x,y);item.setZValue(101)
             self.handles.append(item)
+        self._update_chip()
 
     def mousePressEvent(self,event):
         world=self.mapToScene(event.position().toPoint())
@@ -146,7 +173,10 @@ class FieldCanvas(QGraphicsView):
         else:self.base_image=item
 
     def refresh(self,project):
-        self.cancel_drawing();self.mode="pan";self.setDragMode(QGraphicsView.ScrollHandDrag)
+        was_pan=self.mode=="pan"
+        self.cancel_drawing();self.mode="pan";self.setDragMode(QGraphicsView.ScrollHandDrag);self.setCursor(Qt.ArrowCursor)
+        self._update_chip()
+        if not was_pan:self.modeChanged.emit("pan")
         self.scene().blockSignals(True)
         self.scene().setItemIndexMethod(QGraphicsScene.NoIndex)
         total_plots=len(project.all_plots())

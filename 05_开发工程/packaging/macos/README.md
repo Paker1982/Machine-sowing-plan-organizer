@@ -36,6 +36,6 @@ QT_QPA_PLATFORM=offscreen "$MACHINE_SOW_PYTHON" -m pytest -q
 '05_开发工程/packaging/macos/build.sh' --python "$PWD/local/macos-env/bin/python" --output-root "$PWD/local/macos-build"
 ```
 
-构建要求已有隔离环境及锁定依赖，不自动安装。每次构建生成独立时间目录；完整应用位于输出目录的 `dist/<时间>/机播方案整理软件_V0.3.1_macOS_arm64.app`。搬移时复制完整 `.app`，无需附带 Python 环境和源码。
+构建要求已有隔离环境及锁定依赖，不自动安装。每次构建生成独立时间目录；完整应用位于输出目录的 `dist/<时间>/机播方案整理软件_V<版本>_macOS_arm64.app`。搬移时复制完整 `.app`，无需附带 Python 环境和源码。
 
 构建包含本地临时签名校验和打包自检。临时签名不是 Apple Developer ID 签名或 Apple 公证；本机启动通过不等于可在其他 Mac 直接运行。尚无另一台 Mac、Intel Mac 或完整 Cocoa 回归全过证据，详见 [Mac 适配与验收记录](../../docs/release-notes/V0.3.1_Mac适配_20261008.md)。

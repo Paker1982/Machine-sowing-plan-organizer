@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 from shapely.geometry import box
 
 from machine_sow.planning import app as app_module
+from machine_sow.planning import map_render as map_render_module
 from machine_sow.planning.platform_ui import ui_font
 
 
@@ -78,7 +79,7 @@ def test_map_export_draws_chinese_with_installed_font(mac_window, monkeypatch, t
             used_fonts.append(font)
             super().setFont(font)
 
-    monkeypatch.setattr(app_module, "QPainter", ObservedPainter)
+    monkeypatch.setattr(map_render_module, "QPainter", ObservedPainter)
     mac_window.project.name = "玉米田间机播规划"
     layout = mac_window.render_map(tmp_path / "中文规划图.png", tmp_path / "中文规划图.pdf")
     assert used_fonts
