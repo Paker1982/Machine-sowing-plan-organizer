@@ -35,7 +35,7 @@ jobs:
           & $py -m pip install --no-build-isolation --no-deps './05_开发工程'
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & './05_开发工程/packaging/windows/build_release.ps1' -SkipInstall
-          $zip = @(Get-ChildItem './05_开发工程/dist' -Recurse -Filter '*.zip')
+          $zip = @(Get-Item './05_开发工程/dist/native-*/机播方案整理软件_V0.4.0_Windows_x64.zip')
           if ($zip.Count -ne 1) { throw 'Expected one release ZIP' }
           New-Item -ItemType Directory out | Out-Null
           Copy-Item $zip[0].FullName out/Machine-sow-v0.4.0-Windows-x64.zip
