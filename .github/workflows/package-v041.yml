@@ -1,0 +1,175 @@
+name: Package and publish V0.4.1
+on:
+  push:
+    branches: [release-package-v0.4.1]
+    paths: ['.github/workflows/package-v041.yml']
+permissions:
+  contents: read
+concurrency:
+  group: release-v0.4.1
+  cancel-in-progress: false
+env:
+  SOURCE_SHA: 'c6424e6dff88ac9bc0cfc25987d155ec5fd4c554'
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - name: Build and verify the extracted Windows application
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:PYTHONUTF8 = '1'
+          python -m venv .venv
+          $py = '.venv/Scripts/python.exe'
+          & $py -m pip install -r './05_开发工程/packaging/windows/build-tools-lock.txt'
+          & $py -m pip install -r './05_开发工程/packaging/windows/runtime-lock.txt'
+          & $py -m pip install --no-build-isolation --no-deps './05_开发工程'
+          & './05_开发工程/packaging/windows/build_release.ps1' -SkipInstall
+          $zip = @(Get-Item './05_开发工程/dist/native-*/机播方案整理软件_V0.4.1_Windows_x64.zip')
+          if ($zip.Count -ne 1) { throw 'Expected one release ZIP' }
+          New-Item -ItemType Directory out | Out-Null
+          Copy-Item $zip[0].FullName 'out/Machine-sow-v0.4.1-Windows-x64.zip'
+          $extract = Join-Path $env:RUNNER_TEMP 'extracted'
+          Expand-Archive 'out/Machine-sow-v0.4.1-Windows-x64.zip' $extract
+          $exe = @(Get-ChildItem $extract -Recurse -Filter '机播方案整理软件.exe')
+          if ($exe.Count -ne 1) { throw 'Expected one extracted executable' }
+          $env:PYTHONPATH = $null
+          $report = Join-Path $env:RUNNER_TEMP 'archive-test'
+          $proc = Start-Process $exe[0].FullName -WorkingDirectory $extract -ArgumentList @('--self-test', "`"$report`"") -PassThru
+          if (-not $proc.WaitForExit(180000) -or $proc.ExitCode -ne 0) { throw 'Extracted application self-test failed' }
+          $result = Get-Content "$report/self-test.json" -Raw -Encoding utf8 | ConvertFrom-Json
+          if ($result.result -ne 'PASS' -or -not $result.frozen -or $result.version -ne '0.4.1' -or $result.performance_plots -ne 2000) { throw 'Invalid Windows self-test report' }
+          $proc = Start-Process $exe[0].FullName -WorkingDirectory $extract -PassThru
+          try {
+            for ($i=0; $i -lt 60; $i++) {
+              Start-Sleep 1
+              $proc.Refresh()
+              if ($proc.HasExited) { throw 'Windows application exited on launch' }
+              if ($proc.MainWindowHandle -ne 0 -and $proc.MainWindowTitle -like '*V0.4.1*') { break }
+            }
+            if ($proc.MainWindowHandle -eq 0 -or $proc.MainWindowTitle -notlike '*V0.4.1*') { throw 'V0.4.1 main window missing' }
+            Write-Host "Verified visible window: $($proc.MainWindowTitle)"
+          } finally { if (-not $proc.HasExited) { $null=$proc.CloseMainWindow(); if (-not $proc.WaitForExit(5000)) { $proc.Kill() } } }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out/*.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
+
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: arm64
+      - name: Build and verify the extracted Mac application
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/venv"
+          py="$RUNNER_TEMP/venv/bin/python"
+          "$py" -m pip install -r 05_开发工程/packaging/macos/requirements-lock.txt
+          "$py" -m pip install --no-build-isolation --no-deps -e ./05_开发工程
+          bash 05_开发工程/packaging/macos/build.sh --python "$py" --output-root "$RUNNER_TEMP/build-output"
+          shopt -s nullglob
+          apps=("$RUNNER_TEMP"/build-output/dist/*/机播方案整理软件_V0.4.1_macOS_arm64.app)
+          test "${#apps[@]}" -eq 1
+          mkdir out "$RUNNER_TEMP/extracted"
+          zip=out/Machine-sow-v0.4.1-macOS-arm64.zip
+          ditto -c -k --keepParent --norsrc "${apps[0]}" "$zip"
+          ditto -x -k "$zip" "$RUNNER_TEMP/extracted"
+          cd "$RUNNER_TEMP/extracted"
+          unset PYTHONPATH
+          app="$PWD/$(basename "${apps[0]}")"
+          codesign --verify --deep --strict "$app"
+          "$app/Contents/MacOS/MachineSow" --self-test "$RUNNER_TEMP/archive-test"
+          jq -e '.result=="PASS" and .version=="0.4.1" and .frozen and .performance_plots==2000' "$RUNNER_TEMP/archive-test/self-test.json"
+          open -n "$app"
+          sleep 6
+          pgrep -xf "$app/Contents/MacOS/MachineSow" >/dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: out/*.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
+
+  publish:
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac
+          path: out
+      - name: Verify draft assets, publish and check tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v0.4.1
+          repo="$GITHUB_REPOSITORY"
+          notes="$GITHUB_WORKSPACE/05_开发工程/docs/release-notes/V0.4.1更新记录_2026-12-01.md"
+          test -s "$notes"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          cd out
+          files=(Machine-sow-v0.4.1-Windows-x64.zip Machine-sow-v0.4.1-macOS-arm64.zip)
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          existing_tag=$(gh api "repos/$repo/git/matching-refs/tags/$tag" --jq ".[] | select(.ref == \"refs/tags/$tag\") | .ref")
+          if [[ -n "$existing_tag" ]]; then
+            test "$(gh api "repos/$repo/commits/$tag" --jq .sha)" = "$SOURCE_SHA"
+          fi
+          state=$(gh release view "$tag" --repo "$repo" --json isDraft,targetCommitish 2>/dev/null) || state=''
+          receipt=$(mktemp -d)
+          if [[ -n "$state" && "$(jq -r .isDraft <<<"$state")" == false ]]; then
+            test -n "$existing_tag"
+            gh release download "$tag" --repo "$repo" --dir "$receipt"
+            (cd "$receipt"; sha256sum "${files[@]}" | cmp - SHA256SUMS.txt)
+          else
+            if [[ -z "$state" ]]; then
+              gh release create "$tag" --repo "$repo" --target "$SOURCE_SHA" --draft --title 'V0.4.1 田间机播规划软件' --notes-file "$notes"
+            else
+              test "$(jq -r .targetCommitish <<<"$state")" = "$SOURCE_SHA"
+            fi
+            gh release upload "$tag" --repo "$repo" --clobber "${files[@]}" SHA256SUMS.txt
+            gh release download "$tag" --repo "$repo" --dir "$receipt"
+            for asset in "${files[@]}" SHA256SUMS.txt; do cmp "$asset" "$receipt/$asset"; done
+            gh release edit "$tag" --repo "$repo" --notes-file "$notes" --draft=false --latest
+          fi
+          test "$(gh api "repos/$repo/commits/$tag" --jq .sha)" = "$SOURCE_SHA"
+          gh release view "$tag" --repo "$repo" --json isDraft,assets,url |
+            jq -e '. as $r | select(.isDraft==false and ([.assets[].name]|sort)==(["Machine-sow-v0.4.1-Windows-x64.zip","Machine-sow-v0.4.1-macOS-arm64.zip","SHA256SUMS.txt"]|sort)) | $r.url'
