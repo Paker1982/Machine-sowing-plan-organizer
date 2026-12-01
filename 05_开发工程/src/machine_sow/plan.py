@@ -68,7 +68,6 @@ def generate_plan(
     if material_df is not None:
         if not material_name_col:
             raise ValueError("导入材料清单时必须指定 material_name_col。")
-        normalized_material_mode = normalized_material_mode or "sequential"
         if normalized_material_mode == "sequential":
             layout_df, unassigned_df, issues = attach_materials_sequential(
                 layout_df, material_df, material_name_col, empty_label=empty_label

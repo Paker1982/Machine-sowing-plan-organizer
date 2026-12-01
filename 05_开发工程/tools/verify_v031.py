@@ -25,9 +25,10 @@ from machine_sow import __version__
 from machine_sow.planning.models import Project
 from machine_sow.planning.geometry import generate_layout,apply_layout,validate_regions
 from machine_sow.planning.sowing import generate_plan_from_layout
-from machine_sow.planning.store import ProjectStore,checksum
+from machine_sow.planning.store import ProjectStore,checksum,_asset_path
 from machine_sow.planning.export import export_workbook,export_coordinates
 from machine_sow.planning.app import MainWindow
+from machine_sow.planning.platform_ui import ui_font
 
 
 def main():
@@ -45,7 +46,9 @@ def main():
     with closing(sqlite3.connect(f'{baseline.as_uri()}?mode=ro',uri=True)) as db:
         data=json.loads(db.execute('SELECT data FROM project WHERE id=1').fetchone()[0])
     for ref in ([data['image']] if data.get('image') else [])+data['sources']:
-        if not Path(ref['path']).is_absolute():ref['path']=str(baseline.parent/ref['path'])
+        resolved = _asset_path(ref['path'], baseline.parent)
+        if resolved is not None:
+            ref['path'] = str(resolved)
     p=Project.from_dict(data);original=p.clone();events=generate_plan_from_layout(p)
     check('基线数量',len(p.all_plots())==514 and sum(len(x.row_lines) for x in p.all_plots())==1271 and len(events)==1514)
     check('缺种空口守恒',Counter(e['状态'] for e in events)=={'播种':1265,'缺种/预留':6,'空口':243})
@@ -71,13 +74,18 @@ def main():
     app=QApplication.instance() or QApplication([])
     for font in ['C:/Windows/Fonts/msyh.ttc','C:/Windows/Fonts/arial.ttf']:
         if Path(font).exists():QFontDatabase.addApplicationFont(font)
+    app.setFont(ui_font(10));app.setStyle("Fusion")
     w=MainWindow();w.project=p;w.selected_uid=p.regions[0].uid
     w.sync_image();w.refresh(True)
+    for section in (w.workflow.step_field, w.workflow.step_params, w.workflow.step_material, w.workflow.step_export):
+        section.expand(True)
     for width,height in [(1440,920),(1280,800)]:
         w.resize(width,height);w.show();app.processEvents()
         scroll=w.parameter_scroll
         check(f'{width}x{height} 面板宽度',scroll.widget().width()<=scroll.viewport().width(),{'viewport':scroll.viewport().width(),'content':scroll.widget().width()})
-        check(f'{width}x{height} 所有按钮水平可见',all(0<=b.mapTo(scroll.widget(),b.rect().center()).x()<scroll.viewport().width() for b in scroll.findChildren(QPushButton)))
+        buttons=[b for b in scroll.findChildren(QPushButton) if b.isVisibleTo(scroll)]
+        check(f'{width}x{height} 所有按钮水平可见',bool(buttons) and scroll.horizontalScrollBar().maximum()==0 and
+              all(0<=b.mapTo(scroll.widget(),b.rect().center()).x()<scroll.viewport().width() for b in buttons))
         w.grab().save(str(out/f'source-window-{width}x{height}.png'))
     check('计算CRS不被显示摘要改变',p.crs==original.crs)
     timed('render_map',lambda:w.render_map(out/'规划图.png',out/'规划图.pdf'))

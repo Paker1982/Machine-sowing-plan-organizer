@@ -16,7 +16,7 @@ $RuntimeCheck = @'
 import struct,sys
 from importlib.metadata import version
 assert sys.version_info[:2] == (3,11) and struct.calcsize("P") == 8
-for package, expected in {"machine-sow":"0.4.0","PySide6":"6.8.3","shapely":"2.1.2","pyproj":"3.7.2","rasterio":"1.4.3","affine":"2.4.0"}.items():
+for package, expected in {"machine-sow":"0.4.1","PySide6":"6.8.3","shapely":"2.1.2","pyproj":"3.7.2","rasterio":"1.4.3","affine":"2.4.0"}.items():
     assert version(package) == expected, (package,version(package))
 print("Native runtime versions verified")
 '@
@@ -25,7 +25,7 @@ if ($LASTEXITCODE -ne 0) { throw "构建环境版本不匹配。" }
 $Stamp = Get-Date -Format "yyyyMMdd_HHmmss"
 $BuildRoot = Join-Path $RepoRoot "build/native-$Stamp"
 $DistRoot = Join-Path $RepoRoot "dist/native-$Stamp"
-$ReleaseName = "机播方案整理软件_V0.4.0_Windows_x64"
+$ReleaseName = "机播方案整理软件_V0.4.1_Windows_x64"
 $ReleaseDir = Join-Path $DistRoot $ReleaseName
 New-Item -ItemType Directory -Path $BuildRoot,$DistRoot -Force | Out-Null
 & $Python -m PyInstaller --noconfirm --clean --workpath $BuildRoot --distpath $DistRoot (Join-Path $PSScriptRoot "machine_sow.spec")

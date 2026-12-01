@@ -11,11 +11,16 @@ def main():
     parser=argparse.ArgumentParser(description="启动原生田间机播规划桌面客户端。")
     parser.add_argument("project",nargs="?",help="要打开的 .sqlite 工程")
     parser.add_argument("--self-test",metavar="DIRECTORY",help="执行原生窗口与空间模块验收并保存证据")
+    if sys.version_info < (3, 11):
+        parser.exit(2, "需要 Python 3.11+。\n")
     args=parser.parse_args()
-    from PySide6.QtWidgets import QApplication
-    from PySide6.QtCore import QTimer, Qt
-    from machine_sow.planning.app import MainWindow
-    from machine_sow.planning.platform_ui import ui_font
+    try:
+        from PySide6.QtWidgets import QApplication
+        from PySide6.QtCore import QTimer, Qt
+        from machine_sow.planning.app import MainWindow
+        from machine_sow.planning.platform_ui import ui_font
+    except (ImportError, OSError) as exc:
+        parser.exit(2, f"桌面依赖加载失败，请检查隔离环境：{exc}\n")
     app=QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("田间机播规划");app.setOrganizationName("MachineSow")
     app.setFont(ui_font(10));app.setStyle("Fusion")

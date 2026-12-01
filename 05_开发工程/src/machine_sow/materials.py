@@ -80,7 +80,7 @@ def attach_materials_by_field_id(
 
     updated = layout_df.copy(deep=True)
     capacity = len(updated)
-    layout_index_by_field = {int(row.field_id): idx for idx, row in updated[["field_id"]].iterrows()}
+    layout_index_by_field = {int(field_id): idx for idx, field_id in updated["field_id"].items()}
     assigned_fields: set[int] = set()
     unassigned_rows: list[dict[str, Any]] = []
     counters: Counter[str] = Counter()

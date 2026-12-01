@@ -260,3 +260,103 @@ def test_rotation_preserves_row_lengths_and_physical_left_port():
         direction=np.array([left["终点X_m"]-left["起点X_m"],left["终点Y_m"]-left["起点Y_m"]])
         lateral=np.array([left["起点X_m"]-right["起点X_m"],left["起点Y_m"]-right["起点Y_m"]])
         assert direction[0]*lateral[1]-direction[1]*lateral[0]>0
+
+
+def test_streaming_workbook_keeps_dimensions_dynamic_fields_and_text(tmp_path):
+    from openpyxl import load_workbook
+
+    p = example()
+    p.regions[0].plots[0].material = {"name": "=1+1", "material_id": "0007", "entry_uid": "#N/A"}
+    p.unassigned = [{"名称": "第一条"}, {"备注": "#REF!", "名称": "=SUM(1,2)"}]
+    path = export_workbook(p, tmp_path / "机播方案.xlsx")
+    with path.open("rb") as file:
+        wb = load_workbook(file, read_only=True)
+        try:
+            events = wb["机播装种顺序"]
+            assert (events.max_row, events.max_column) == (81, 22)
+            entry = next(row for row in events.iter_rows(min_row=2) if row[5].value == p.regions[0].plots[0].uid)
+            assert [(cell.value, cell.data_type) for cell in entry[12:15]] == [
+                ("=1+1", "s"), ("0007", "s"), ("#N/A", "s")]
+            assert list(wb["未安排材料"].values) == [("名称", "备注"), ("第一条", None), ("=SUM(1,2)", "#REF!")]
+        finally:
+            wb.close()
+    wb = load_workbook(path)
+    try:
+        for sheet in wb:
+            assert sheet.freeze_panes == "A2"
+            assert sheet.auto_filter.ref == sheet.dimensions
+    finally:
+        wb.close()
+
+
+def test_cancel_during_sheet_write_preserves_output_and_reclaims_temps(tmp_path, monkeypatch):
+    from openpyxl.worksheet._write_only import WriteOnlyWorksheet
+    from openpyxl.worksheet._writer import ALL_TEMP_FILES
+
+    p = example(50, 15)
+    path = tmp_path / "output.xlsx"
+    path.write_bytes(b"previous workbook")
+    before = set(ALL_TEMP_FILES)
+    event_rows = []
+    append = WriteOnlyWorksheet.append
+
+    def counted_append(sheet, row):
+        if sheet.title == "机播装种顺序":
+            event_rows.append(None)
+        return append(sheet, row)
+
+    monkeypatch.setattr(WriteOnlyWorksheet, "append", counted_append)
+    with pytest.raises(Cancelled):
+        export_workbook(p, path, lambda: len(event_rows) >= 10)
+    assert path.read_bytes() == b"previous workbook"
+    assert set(ALL_TEMP_FILES) == before
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_recompute_matches_legacy_ring_order_and_retains_material():
+    from shapely import reverse
+
+    p = example()
+    old = p.regions[0].plots[0]
+    old.geometry = reverse(from_wkt(old.geometry)).wkt
+    old.material = {"entry_uid": "legacy-entry", "name": "0001"}
+    region, changes = generate_layout(p, p.regions[0].uid)
+    assert (changes["added"], changes["removed"]) == (0, 0)
+    assert region.plots[0].uid == old.uid
+    assert region.plots[0].material == old.material
+
+
+def test_survey_roundoff_preserves_identity_geometry_and_row_coordinates():
+    import math
+    from shapely import affinity
+
+    y = 4589700.00000005   # At the rounding boundary of the 1e-7 m identity key.
+    boundary = box(341420, y, 341430, y + 2).wkt
+    p = Project(boundary=boundary)
+    r = Region("A", boundary, parameters=LayoutParameters(5, .5, 2), machine_spacing=.5)
+    p.regions = [r]
+    apply_layout(p, *generate_layout(p, r.uid))
+    old = p.regions[0].plots[0]
+    old.material = {"entry_uid": "cross-platform", "name": "0001"}
+    jitter = -math.ulp(y)
+    old.geometry = affinity.translate(from_wkt(old.geometry), yoff=jitter).wkt
+    for line in old.row_lines:
+        for point in line:
+            point[1] += jitter
+    region, changes = generate_layout(p, r.uid)
+    assert changes["removed"] == changes["added"] == 0
+    assert region.plots[0] == old
+    assert region.plots[0].row_lines is not old.row_lines
+
+    # Changing internal row geometry at the same footprint must update the rows.
+    p.regions[0].parameters.rows_per_plot = 4
+    p.regions[0].parameters.row_spacing = .25
+    region, _ = generate_layout(p, r.uid)
+    assert region.plots[0].uid == old.uid
+    assert len(region.plots[0].row_lines) == 4
+
+    # A real displacement outside the identity precision is a different plot.
+    p.regions[0].parameters.offset_x = 2e-7
+    region, changes = generate_layout(p, r.uid)
+    assert old.uid not in {plot.uid for plot in region.plots}
+    assert changes["unassigned"][0]["entry_uid"] == "cross-platform"

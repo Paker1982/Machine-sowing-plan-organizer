@@ -75,9 +75,7 @@ def validate_port_count(port_count: int) -> int:
 
 
 def row_sequence(length: int, start_vertical: str, pass_index_zero_based: int = 0) -> List[int]:
-    first_down = start_vertical == "top"
-    moving_down = first_down if pass_index_zero_based % 2 == 0 else not first_down
-    if moving_down:
+    if _moving_down_for_pass(start_vertical, pass_index_zero_based):
         return list(range(length))
     return list(range(length - 1, -1, -1))
 
@@ -126,12 +124,8 @@ def pass_virtual_columns(width: int, start_horizontal: str, pass_number: int, po
     raise ValueError("start_horizontal 必须为 left 或 right。")
 
 
-def _moving_down_for_pass(start_vertical: str, pass_index_zero_based: int, length: int) -> bool:
-    if length == 1:
-        first_down = start_vertical == "top"
-        return first_down if pass_index_zero_based % 2 == 0 else not first_down
-    rows = row_sequence(length, start_vertical, pass_index_zero_based)
-    return rows[0] < rows[-1]
+def _moving_down_for_pass(start_vertical: str, pass_index_zero_based: int) -> bool:
+    return (start_vertical == "top") == (pass_index_zero_based % 2 == 0)
 
 
 def generate_machine_numbers(
@@ -150,7 +144,7 @@ def generate_machine_numbers(
     for pass_number in range(1, total_passes + 1):
         pass_index = pass_number - 1
         rows = row_sequence(length, start_vertical, pass_index)
-        moving_down = _moving_down_for_pass(start_vertical, pass_index, length)
+        moving_down = _moving_down_for_pass(start_vertical, pass_index)
 
         virtual_cols = pass_virtual_columns(width, start_horizontal, pass_number, port_count)
         actual_cols = [col for col in virtual_cols if 0 <= col < width]

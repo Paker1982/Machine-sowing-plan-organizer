@@ -7,7 +7,7 @@ import sys
 from PySide6.QtCore import QTimer, QEvent
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QSplitter,QLabel,QPushButton,QDoubleSpinBox,QSpinBox,
-    QComboBox,QTableWidget,QTableWidgetItem,QTabWidget,QFileDialog,QMessageBox,QInputDialog,QDialog,QDialogButtonBox,QPlainTextEdit)
+    QComboBox,QTabWidget,QFileDialog,QMessageBox,QInputDialog,QDialog,QDialogButtonBox,QPlainTextEdit)
 
 from .. import __version__
 from .models import Project,LayoutParameters
@@ -19,6 +19,7 @@ from .canvas import FieldCanvas,mode_hint
 from .dialogs import ImportDialog,LegacyDialog
 from .map_render import render_map
 from .map_toolbar import MapToolbar
+from .record_table import RecordTable
 from .panels import RegionPanel,WorkflowPanel
 from .tasks import TaskRunnerMixin
 from .file_actions import FileActionsMixin
@@ -33,6 +34,7 @@ class MainWindow(TaskRunnerMixin,FileActionsMixin,GeometryActionsMixin,QMainWind
         self.project=Project();self.store=None;self.dirty=False;self.undo_stack=[];self.redo_stack=[]
         self.loading=False;self.pending=False;self.selected_uid=None;self.thread=None;self.worker=None;self.progress=None
         self.setWindowTitle(f"田间机播规划 · V{__version__}");self.resize(1440,920)
+        self._selecting_from_map = False
         self._build_ui();self.refresh()
 
     def _build_ui(self):
@@ -43,9 +45,12 @@ class MainWindow(TaskRunnerMixin,FileActionsMixin,GeometryActionsMixin,QMainWind
         self.tabs=QTabWidget();self.canvas=FieldCanvas()
         self.left_panel=RegionPanel(self);split.addWidget(self.left_panel)
         self.tabs.addTab(self.canvas,"地图")
-        self.table=QTableWidget();self.table.setSelectionBehavior(QTableWidget.SelectRows);self.table.setEditTriggers(QTableWidget.NoEditTriggers)
-        self.table.itemSelectionChanged.connect(self.table_selected);self.tabs.addTab(self.table,"小区与材料")
-        self.events=QTableWidget();self.events.setEditTriggers(QTableWidget.NoEditTriggers);self.tabs.addTab(self.events,"装种顺序预览")
+        self.table = RecordTable()
+        self.table.setSelectionBehavior(RecordTable.SelectRows)
+        self.table.selectionModel().selectionChanged.connect(self.table_selected)
+        self.tabs.addTab(self.table,"小区与材料")
+        self.events = RecordTable()
+        self.tabs.addTab(self.events,"装种顺序预览")
         split.addWidget(self.tabs)
         self.workflow=WorkflowPanel(self);self.workflow.setMinimumWidth(300);split.addWidget(self.workflow);split.setSizes([200,880,330])
         self.map_toolbar=MapToolbar(self);self.addToolBar(self.map_toolbar)
@@ -61,7 +66,11 @@ class MainWindow(TaskRunnerMixin,FileActionsMixin,GeometryActionsMixin,QMainWind
         self.canvas.positionChanged.connect(lambda x,y:self.statusBar().showMessage(f"X {x:.3f}  Y {y:.3f} {'m' if self.project.scale_ready else '像素参照'}  |  {mode_hint(self.canvas.mode)}"))
         self.canvas.modeChanged.connect(lambda mode:self.statusBar().showMessage(mode_hint(mode)))
         self.tile_timer=QTimer(self);self.tile_timer.setSingleShot(True);self.tile_timer.setInterval(300);self.tile_timer.timeout.connect(self.reload_tile)
-        self.canvas.viewportChanged.connect(lambda:self.tile_timer.start())
+        self._tile_generation = 0
+        self._tile_request = None
+        self._tile_queued = False
+        self._last_tile = None
+        self.canvas.viewportChanged.connect(self.schedule_tile)
         for control in self.findChildren(QDoubleSpinBox)+self.findChildren(QSpinBox)+self.findChildren(QComboBox):
             control.installEventFilter(self)
 
@@ -100,7 +109,7 @@ class MainWindow(TaskRunnerMixin,FileActionsMixin,GeometryActionsMixin,QMainWind
         self.undo_stack.append(self.project.clone());self.undo_stack=self.undo_stack[-30:];self.redo_stack=[]
         self.project.begin_edit();self.dirty=True
 
-    def refresh(self,fit=False):
+    def refresh(self,fit=False, *, layout_changed=True, appearance_region=None):
         self.loading=True
         current=self.selected_uid
         self.regions.clear()
@@ -110,13 +119,25 @@ class MainWindow(TaskRunnerMixin,FileActionsMixin,GeometryActionsMixin,QMainWind
         self.exclusions.clear()
         for i,e in enumerate(self.project.exclusions):self.exclusions.addItem(f"{i+1}. {e['kind']}")
         self.populate_parameters()
-        self.canvas.refresh(self.project)
-        records=[]
-        for r in self.project.regions:
-            for p in r.plots:records.append({"分区":r.name,"小区编号":p.number,"作业块":p.block,"材料":p.material["name"] if p.material else "未分配","种植行数":len(p.row_lines),"空间行":p.grid_row,"空间列":p.grid_col,"小区ID":p.uid})
-        self.fill_table(self.table,records);self.events.setRowCount(0)
-        stats=statistics(self.project)
-        self.summary.setText(f"合计 {stats['plots']} 个小区 / {stats['rows']} 条种植行；未安排材料 {len(self.project.unassigned)} 条。 "+" | ".join(f"{r['分区']}：占地 {r['占地面积_m2']:.1f} m²，未利用 {r['未利用面积_m2']:.1f} m²" for r in stats['regions']))
+        if layout_changed:
+            self.canvas.refresh(self.project)
+            self._layout_stats = statistics(self.project)
+        else:
+            self.canvas.reset_interaction()
+            if appearance_region is not None:
+                self.canvas.update_region_appearance(self.project, appearance_region)
+        if layout_changed or appearance_region is not None:
+            records = [{"分区":r.name,"小区编号":p.number,"作业块":p.block,
+                        "材料":p.material["name"] if p.material else "未分配","种植行数":len(p.row_lines),
+                        "空间行":p.grid_row,"空间列":p.grid_col,"小区ID":p.uid}
+                       for r in self.project.regions for p in r.plots]
+            self._plot_rows = {record["小区ID"]: i for i, record in enumerate(records)}
+            self.table.replace(records)
+        self.events.replace([], keep_headers=True)
+        stats = self._layout_stats
+        areas = " | ".join(f"{region.name}：占地 {row['占地面积_m2']:.1f} m²，未利用 {row['未利用面积_m2']:.1f} m²"
+                           for region, row in zip(self.project.regions, stats["regions"]))
+        self.summary.setText(f"合计 {stats['plots']} 个小区 / {stats['rows']} 条种植行；未安排材料 {len(self.project.unassigned)} 条。 "+areas)
         self.banner.setText(f"{self.project.name} · 布局 v{self.project.revision} · {'已冻结' if self.project.published else '草稿'} · {'未保存' if self.dirty else '已保存/新建'}"+(" · 有分区待重算" if any(r.stale for r in self.project.regions) else ""))
         self.coordinate_label.setText(self.project.coordinate_source+"\n"+(crs_label(self.project.crs) if self.project.scale_ready else "未标定图片坐标")+("\n尚未标定，不能计算米制容量" if not self.project.scale_ready else ""))
         self.setWindowTitle(f"{'* ' if self.dirty else ''}{self.project.name} — 田间机播规划 V{__version__}")
@@ -138,15 +159,6 @@ class MainWindow(TaskRunnerMixin,FileActionsMixin,GeometryActionsMixin,QMainWind
         copy=QPushButton("复制全部详情");copy.clicked.connect(lambda:QApplication.clipboard().setText(text));layout.addWidget(copy)
         buttons=QDialogButtonBox(QDialogButtonBox.Close);buttons.rejected.connect(dialog.reject);layout.addWidget(buttons)
         dialog.exec()
-
-    @staticmethod
-    def fill_table(table,records):
-        table.blockSignals(True);table.setSortingEnabled(False);table.setUpdatesEnabled(False)
-        columns=list(records[0]) if records else []
-        table.setColumnCount(len(columns));table.setRowCount(len(records));table.setHorizontalHeaderLabels(columns)
-        for i,row in enumerate(records):
-            for j,col in enumerate(columns):table.setItem(i,j,QTableWidgetItem(str(row[col] if row[col] is not None else "")))
-        table.blockSignals(False);table.setUpdatesEnabled(True)
 
     def populate_parameters(self):
         r=self.region();self.pending=False
@@ -188,10 +200,11 @@ class MainWindow(TaskRunnerMixin,FileActionsMixin,GeometryActionsMixin,QMainWind
             params=LayoutParameters(**{key:widget.value() for key,widget in self.inputs.items()});params.validate()
         except ValueError as exc:self.error(exc);return False
         self.checkpoint()
-        if params!=r.parameters:r.stale=True
+        geometry_changed = params != r.parameters
+        if geometry_changed:r.stale=True
         r.parameters=params;r.port_count=int(self.ports.currentText());r.machine_spacing=self.spacing.value();r.machine_start=self.machine_start.currentText()
         r.field_start=self.field_start.currentText();r.field_mode="serpentine" if self.field_mode.currentIndex()==0 else "row_restart"
-        self.pending=False;self.refresh();return True
+        self.pending=False;self.refresh(layout_changed=geometry_changed);return True
 
     def calculate(self):
         if not self.apply_parameters():return
@@ -223,18 +236,18 @@ class MainWindow(TaskRunnerMixin,FileActionsMixin,GeometryActionsMixin,QMainWind
             if dialog.exec()!=QDialog.Accepted:return
             allocation=allocate(self.project,r.uid,rows,source,dialog.name.currentText(),dialog.identity.currentText() if dialog.identity.currentIndex() else "",dialog.number.currentText() if dialog.number.currentIndex() else "")
             if QMessageBox.question(self,"确认材料分配",f"将分配 {len(allocation['assignments'])} 个小区，{len(allocation['unassigned'])} 条未安排。\n当前分区旧分配将保留在历史替换记录中。是否应用？")!=QMessageBox.Yes:return
-            self.checkpoint();apply_allocation(self.project,r.uid,allocation);self.refresh()
+            self.checkpoint();apply_allocation(self.project,r.uid,allocation);self.refresh(layout_changed=False, appearance_region=r)
         except Exception as exc:
-            self.checkpoint();self.project.import_state="failed";self.project.import_errors=[str(exc)];self.refresh();self.error(exc)
+            self.checkpoint();self.project.import_state="failed";self.project.import_errors=[str(exc)];self.refresh(layout_changed=False);self.error(exc)
 
     def clear_import_failure(self):
         if self.project.import_state!="failed":return
-        self.checkpoint();self.project.history.append({"撤回失败导入":self.project.import_errors});self.project.import_state="loaded" if self.project.sources else "not_requested";self.project.import_errors=[];self.refresh()
+        self.checkpoint();self.project.history.append({"撤回失败导入":self.project.import_errors});self.project.import_state="loaded" if self.project.sources else "not_requested";self.project.import_errors=[];self.refresh(layout_changed=False)
 
     def preview_events(self):
         if not self.apply_parameters():return
         try:
-            records=generate_plan_from_layout(self.project);self.fill_table(self.events,records);self.tabs.setCurrentIndex(2)
+            records=generate_plan_from_layout(self.project);self.events.replace(records);self.tabs.setCurrentIndex(2)
         except Exception as exc:self.error(exc)
 
     def block_start(self):
@@ -246,12 +259,12 @@ class MainWindow(TaskRunnerMixin,FileActionsMixin,GeometryActionsMixin,QMainWind
         key,ok=QInputDialog.getItem(self,"作业块","选择作业块",keys,editable=False)
         if not ok:return
         value,ok=QInputDialog.getItem(self,"作业块起点","局部网格中的起点（+X 沿行长；+Y 横跨种植行）",["左上","右上","左下","右下"],editable=False)
-        if ok:self.checkpoint();r.block_starts[key]=value;self.refresh()
+        if ok:self.checkpoint();r.block_starts[key]=value;self.refresh(layout_changed=False)
 
     def save_template(self):
         if not self.apply_parameters():return
         name,ok=QInputDialog.getText(self,"保存模板","模板名称")
-        if ok and name.strip():self.checkpoint();self.project.templates[name.strip()]=asdict(self.region().parameters);self.refresh()
+        if ok and name.strip():self.checkpoint();self.project.templates[name.strip()]=asdict(self.region().parameters);self.refresh(layout_changed=False)
 
     def load_template(self):
         if not self.region():return
@@ -263,18 +276,27 @@ class MainWindow(TaskRunnerMixin,FileActionsMixin,GeometryActionsMixin,QMainWind
             self.loading=False;self.parameters_changed()
 
     def change_labels(self,value):
-        self.canvas.label_mode=value
-        if not self.loading:self.canvas.refresh(self.project)
+        self.canvas.label_mode = value
+        if not self.loading:
+            self.canvas.reset_interaction()
+            self.canvas.update_labels(self.project)
 
     def map_selected(self,uid):
-        self.table.blockSignals(True)
-        for i in range(self.table.rowCount()):
-            if self.table.item(i,7).text()==uid:self.table.selectRow(i);break
-        self.table.blockSignals(False)
+        row = self._plot_rows.get(uid)
+        if row is not None:
+            # Avoid feeding a map click back into ensureVisible on the canvas.
+            self._selecting_from_map = True
+            try:
+                self.table.selectRow(row)
+            finally:
+                self._selecting_from_map = False
 
     def table_selected(self):
-        row=self.table.currentRow()
-        if row>=0 and self.table.columnCount()>7:self.canvas.select_plot(self.table.item(row,7).text())
+        if self.loading or self._selecting_from_map:
+            return
+        row = self.table.currentRow()
+        if row >= 0:
+            self.canvas.select_plot(self.table.rows.records[row]["小区ID"])
 
     def undo(self):
         if self.thread or not self.undo_stack:return
@@ -302,6 +324,9 @@ class MainWindow(TaskRunnerMixin,FileActionsMixin,GeometryActionsMixin,QMainWind
 
     def closeEvent(self,event):
         if not self.can_discard():event.ignore();return
+        self.tile_timer.stop()
+        self._tile_generation += 1
+        self._tile_queued = False
         if self.store:self.store.close()
         event.accept()
 

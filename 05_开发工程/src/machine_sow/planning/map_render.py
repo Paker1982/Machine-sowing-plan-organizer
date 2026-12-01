@@ -43,18 +43,19 @@ def render_map(project,png,pdf):
         shape=from_wkt(wkt);p=QPen(QColor(color));p.setWidthF(width);p.setCosmetic(True)
         fill=QColor(color);fill.setAlpha(alpha);painter.setPen(p);painter.setBrush(QBrush(fill))
         painter.drawPolygon(QPolygonF([QPointF(x,y) for x,y in shape.exterior.coords]))
+        return shape
     draw(project.boundary,"#314e40",0,3)
     for e in project.exclusions:draw(e["geometry"],"#b64040",100,2)
     for index,r in enumerate(project.regions):
         color=COLORS[index%len(COLORS)]
         draw(r.boundary,color,0,2)
         for plot in r.plots:
-            draw(plot.geometry,color,85)
+            shape=draw(plot.geometry,color,85)
             for start,end in plot.row_lines:painter.drawLine(QPointF(*start),QPointF(*end))
-            shape=from_wkt(plot.geometry)
             bounds=shape.bounds
             if min(bounds[2]-bounds[0],bounds[3]-bounds[1])*scale>=13:
-                center=transform.map(QPointF(shape.centroid.x,shape.centroid.y))
+                centroid=shape.centroid
+                center=transform.map(QPointF(centroid.x,centroid.y))
                 painter.save();painter.resetTransform();painter.setFont(ui_font(8));painter.setPen(QColor("#142620"))
                 painter.drawText(QRectF(center.x()-40,center.y()-8,80,16),Qt.AlignCenter,str(plot.number));painter.restore()
     painter.restore();painter.setPen(QColor("#164f44"));painter.setFont(ui_font(10))

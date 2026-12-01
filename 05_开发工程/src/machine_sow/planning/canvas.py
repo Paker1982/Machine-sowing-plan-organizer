@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-import math
-from PySide6.QtCore import Qt, QPointF, Signal, QRectF
-from PySide6.QtGui import QColor, QBrush, QPen, QPolygonF, QPainter, QImage, QPixmap, QTransform
+from PySide6.QtCore import Qt, QPointF, Signal, QRectF, QSignalBlocker
+from PySide6.QtGui import QColor, QBrush, QPen, QPolygonF, QPainter, QPainterPath, QImage, QPixmap, QTransform
 from PySide6.QtWidgets import QGraphicsView, QGraphicsScene, QGraphicsItem, QLabel
 from shapely import from_wkt
 
@@ -46,7 +45,7 @@ class FieldCanvas(QGraphicsView):
         self.setMouseTracking(True)
         self.setTransform(QTransform.fromScale(1,-1))
         self.mode="pan";self.points=[];self.preview=[];self.handles=[];self.edit_key="";self.drag_node=None
-        self.plot_items={};self.base_image=None;self.tile=None
+        self.plot_items={};self.label_items={};self.base_image=None;self.tile=None
         self.scene().selectionChanged.connect(self._selection)
         self.label_mode="编号"
         # Mode chip on the map: users must always see which tool is active.
@@ -162,6 +161,9 @@ class FieldCanvas(QGraphicsView):
         if not rect.isEmpty():self.fitInView(rect.adjusted(-rect.width()*.03,-rect.height()*.03,rect.width()*.03,rect.height()*.03),Qt.KeepAspectRatio)
 
     def set_image(self,array,affine,tile=False):
+        if not tile and self.tile is not None:
+            self.scene().removeItem(self.tile)
+            self.tile = None
         old=self.tile if tile else self.base_image
         if old and old.scene():self.scene().removeItem(old)
         h,w,_=array.shape
@@ -172,53 +174,111 @@ class FieldCanvas(QGraphicsView):
         if tile:self.tile=item
         else:self.base_image=item
 
-    def refresh(self,project):
-        was_pan=self.mode=="pan"
-        self.cancel_drawing();self.mode="pan";self.setDragMode(QGraphicsView.ScrollHandDrag);self.setCursor(Qt.ArrowCursor)
-        self._update_chip()
-        if not was_pan:self.modeChanged.emit("pan")
-        self.scene().blockSignals(True)
-        self.scene().setItemIndexMethod(QGraphicsScene.NoIndex)
-        total_plots=len(project.all_plots())
-        for item in list(self.scene().items()):
-            if item not in (self.base_image,self.tile):self.scene().removeItem(item)
-        self.plot_items={}
-        if project.boundary:self._polygon(project.boundary,"#314e40",QColor(0,0,0,0),3)
-        for exclusion in project.exclusions:
-            item=self._polygon(exclusion["geometry"],"#b64040",QColor(190,70,70,100),2)
-            item.setToolTip(exclusion["kind"])
-        for index,region in enumerate(project.regions):
-            color=COLORS[index%len(COLORS)]
-            self._polygon(region.boundary,color,QColor(0,0,0,0),2)
-            for p in region.plots:
-                fill=QColor(color);fill.setAlpha(50 if region.stale else (120 if p.material else 75))
-                item=self._polygon(p.geometry,color,fill)
-                item.setFlag(QGraphicsItem.ItemIsSelectable)
-                item.setData(0,p.uid);self.plot_items[p.uid]=item
-                item.setToolTip(f"{region.name} / 小区 {p.number}\n{p.material['name'] if p.material else '未分配'}\n作业块 {p.block}")
-                for start,end in p.row_lines:
-                    self.scene().addLine(*start,*end,pen(color,.6)).setZValue(2)
-                if total_plots<=3000:
-                    label=str(p.number) if self.label_mode=="编号" else (p.material["name"] if p.material else "空位")
-                    text=self.scene().addSimpleText(label)
-                    text.setFlag(QGraphicsItem.ItemIgnoresTransformations)
-                    center=from_wkt(p.geometry).centroid
-                    text.setPos(center.x,center.y);text.setZValue(4)
-                    font=text.font();font.setPointSize(8);text.setFont(font)
-        if project.boundary:
-            xmin,ymin,xmax,ymax=from_wkt(project.boundary).bounds
-            self.scene().setSceneRect(QRectF(xmin,ymin,xmax-xmin,ymax-ymin))
-        elif self.base_image:
-            self.scene().setSceneRect(self.base_image.sceneBoundingRect())
+    def reset_interaction(self):
+        if self.mode != "pan":
+            self.set_mode("pan")
         else:
-            self.scene().setSceneRect(QRectF(0,0,100,100))
-        self.scene().setItemIndexMethod(QGraphicsScene.BspTreeIndex)
-        self.scene().blockSignals(False)
+            self.cancel_drawing()
+        with QSignalBlocker(self.scene()):
+            self.scene().clearSelection()
 
-    def _polygon(self,wkt,color,fill,width=1):
-        shape=from_wkt(wkt)
-        item=self.scene().addPolygon(QPolygonF([QPointF(x,y) for x,y in shape.exterior.coords]),pen(color,width),QBrush(fill))
-        item.setZValue(1);return item
+    def update_labels(self, project):
+        if self.label_items:
+            for region in project.regions:
+                for plot in region.plots:
+                    self.label_items[plot.uid].setText(self._label(plot))
+
+    def _label(self, plot):
+        if self.label_mode == "编号":
+            return str(plot.number)
+        return plot.material["name"] if plot.material else "空位"
+
+    @staticmethod
+    def _style_plot(item, region, plot, color):
+        fill = QColor(color)
+        fill.setAlpha(50 if region.stale else (120 if plot.material else 75))
+        item.setBrush(QBrush(fill))
+        material = plot.material["name"] if plot.material else "未分配"
+        item.setToolTip(f"{region.name} / 小区 {plot.number}\n{material}\n作业块 {plot.block}")
+
+    def update_region_appearance(self, project, region):
+        index = next(i for i, item in enumerate(project.regions) if item.uid == region.uid)
+        color = COLORS[index % len(COLORS)]
+        for plot in region.plots:
+            self._style_plot(self.plot_items[plot.uid], region, plot, color)
+            label = self.label_items.get(plot.uid)
+            if label is not None:
+                label.setText(self._label(plot))
+
+    def refresh(self, project):
+        self.reset_interaction()
+        scene = self.scene()
+        images = [item for item in (self.base_image, self.tile) if item is not None]
+        with QSignalBlocker(scene):
+            scene.setItemIndexMethod(QGraphicsScene.NoIndex)
+            try:
+                for image in images:
+                    scene.removeItem(image)
+                self.plot_items.clear()
+                self.label_items.clear()
+                scene.clear()
+                for image in images:
+                    scene.addItem(image)
+                self._draw_layout(project)
+            finally:
+                scene.setItemIndexMethod(QGraphicsScene.BspTreeIndex)
+
+    def _draw_layout(self, project):
+        scene = self.scene()
+        boundary = from_wkt(project.boundary) if project.boundary else None
+        transparent = QBrush(QColor(0, 0, 0, 0))
+        if boundary is not None:
+            self._polygon(boundary, pen("#314e40", 3), transparent)
+        for exclusion in project.exclusions:
+            item = self._polygon(from_wkt(exclusion["geometry"]), pen("#b64040", 2), QBrush(QColor(190,70,70,100)))
+            item.setToolTip(exclusion["kind"])
+        draw_labels = sum(len(r.plots) for r in project.regions) <= 3000
+        for index, region in enumerate(project.regions):
+            color = COLORS[index % len(COLORS)]
+            self._polygon(from_wkt(region.boundary), pen(color, 2), transparent)
+            row_path = QPainterPath()
+            plot_pen = pen(color, 1)
+            for plot in region.plots:
+                shape = from_wkt(plot.geometry)
+                item = self._polygon(shape, plot_pen, transparent)
+                item.setFlag(QGraphicsItem.ItemIsSelectable)
+                item.setData(0, plot.uid)
+                self.plot_items[plot.uid] = item
+                self._style_plot(item, region, plot, color)
+                for start, end in plot.row_lines:
+                    row_path.moveTo(*start)
+                    row_path.lineTo(*end)
+                if draw_labels:
+                    text = scene.addSimpleText(self._label(plot))
+                    text.setFlag(QGraphicsItem.ItemIgnoresTransformations)
+                    center = shape.centroid
+                    text.setPos(center.x, center.y)
+                    text.setZValue(4)
+                    font = text.font()
+                    font.setPointSize(8)
+                    text.setFont(font)
+                    self.label_items[plot.uid] = text
+            if not row_path.isEmpty():
+                rows = scene.addPath(row_path, pen(color, .6))
+                rows.setZValue(2)
+                rows.setAcceptedMouseButtons(Qt.NoButton)
+        if boundary is not None:
+            xmin, ymin, xmax, ymax = boundary.bounds
+            scene.setSceneRect(QRectF(xmin, ymin, xmax-xmin, ymax-ymin))
+        elif self.base_image:
+            scene.setSceneRect(self.base_image.sceneBoundingRect())
+        else:
+            scene.setSceneRect(QRectF(0, 0, 100, 100))
+
+    def _polygon(self, shape, outline, fill):
+        item = self.scene().addPolygon(QPolygonF([QPointF(x,y) for x,y in shape.exterior.coords]), outline, fill)
+        item.setZValue(1)
+        return item
 
     def select_plot(self,uid):
         self.scene().blockSignals(True);self.scene().clearSelection()

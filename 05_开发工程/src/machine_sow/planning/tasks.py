@@ -47,10 +47,13 @@ class TaskRunnerMixin:
     @Slot()
     def finish_task(self):
         done,result,error,completed=self._task_done,self._task_result,self._task_error,self._task_completed
+        # Closing the progress dialog may itself emit canceled. Read the user's
+        # decision before closing it or applying an already queued worker result.
+        cancelled = self.worker.cancelled.is_set()
         if self.progress:self.progress.close();self.progress.deleteLater();self.progress=None
         self.thread.deleteLater();self.thread=None;self.worker=None
         self._task_done=None;self._task_result=None;self._task_error=None;self._task_completed=False
         if error is not None:self.error(error)
-        elif completed:
+        elif completed and not cancelled:
             try:done(result)
             except Exception as exc:self.error(exc)

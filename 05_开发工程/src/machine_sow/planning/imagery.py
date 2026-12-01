@@ -9,7 +9,7 @@ from affine import Affine
 from pyproj import CRS, Transformer
 from rasterio.enums import Resampling
 from rasterio.vrt import WarpedVRT
-from rasterio.windows import from_bounds, Window
+from rasterio.windows import Window
 
 
 def crs_label(definition: str | None) -> str:

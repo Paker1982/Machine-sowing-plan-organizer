@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from dataclasses import asdict
+from collections import defaultdict
+from dataclasses import replace
 import math
 from typing import Callable
 
-from shapely import affinity, from_wkt
+from shapely import affinity, from_wkt, prepare
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 
@@ -38,14 +39,16 @@ def validate_regions(project: Project) -> None:
     validate_polygon(field)
     # Numerical tolerance only, at metric scale. Do not snap or alter saved geometry.
     containing_field = field.buffer(CONTAINMENT_TOLERANCE_M) if project.scale_ready else field
-    for i, region in enumerate(project.regions):
+    previous = []
+    for region in project.regions:
         shape = from_wkt(region.boundary)
         validate_polygon(shape)
         if not containing_field.covers(shape):
             raise ValueError(f"分区 {region.name} 超出田块边界。")
-        for other in project.regions[:i]:
-            if shape.intersection(from_wkt(other.boundary)).area > 1e-8:
-                raise ValueError(f"分区 {region.name} 与 {other.name} 重叠。")
+        for name, other in previous:
+            if shape.intersection(other).area > 1e-8:
+                raise ValueError(f"分区 {region.name} 与 {name} 重叠。")
+        previous.append((region.name, shape))
     for excluded in project.exclusions:
         shape = from_wkt(excluded["geometry"])
         validate_polygon(shape)
@@ -68,17 +71,16 @@ def generate_layout(project: Project, region_uid: str, cancelled: Callable[[], b
     if region.locked:
         raise ValueError("请先解锁当前分区。")
     region.parameters.validate()
-    result = project.clone()
-    new = next(r for r in result.regions if r.uid == region_uid)
+    new = replace(region, parameters=replace(region.parameters), plots=[],
+                  block_starts=region.block_starts.copy(), stale=False)
     params = new.parameters
     usable = usable_area(project, region)
     if usable.is_empty:
-        new.plots = []
-        new.stale = False
         return new, {"added": 0, "removed": len(region.plots), "retained": 0, "unassigned": [p.material for p in region.plots if p.material]}
     local = affinity.rotate(usable, -params.angle, origin=(0, 0))
     # Anchor to the unbuffered boundary, making margin changes predictable.
-    bounds = affinity.rotate(from_wkt(new.boundary), -params.angle, origin=(0, 0)).bounds
+    boundary = from_wkt(new.boundary)
+    bounds = affinity.rotate(boundary, -params.angle, origin=(0, 0)).bounds
     x0 = bounds[0] + params.margin + params.offset_x
     y0 = bounds[1] + params.margin + params.offset_y
     dx, dy = params.row_length + params.end_gap, params.plot_width + params.side_gap
@@ -87,14 +89,21 @@ def generate_layout(project: Project, region_uid: str, cancelled: Callable[[], b
     j0, j1 = math.floor((ymin-y0)/dy), math.ceil((ymax-y0)/dy)
     if (i1-i0+1)*(j1-j0+1) > 1_000_000:
         raise ValueError("候选位置超过 100 万，请检查尺度和尺寸或缩小分区。")
-    old = {_key(p.geometry): p for p in region.plots}
+    previous_by_wkt = {p.geometry: p for p in region.plots}
+    previous_by_cell = {(p.grid_row, p.grid_col): p for p in region.plots}
+    previous_by_key = None
     old_ids = {p.uid for p in region.plots}
     tolerant_local = local.buffer(1e-9)
-    cells = {}
-    new.plots = []
+    prepare(tolerant_local)
+    cells = defaultdict(dict)
     theta = math.radians(params.angle)
+    cosine, sine = math.cos(theta), math.sin(theta)
+    # Reprojecting a stored field on another platform can shift survey-scale
+    # coordinates by a few floating-point units, even for identical inputs.
+    survey_extent = max(abs(v) for v in boundary.bounds)
+    roundoff = min(1e-8, max(1e-12, 4 * math.ulp(survey_extent)))
     def rotate(x, y):
-        return [x*math.cos(theta)-y*math.sin(theta), x*math.sin(theta)+y*math.cos(theta)]
+        return [x*cosine-y*sine, x*sine+y*cosine]
     for i in range(i0, i1+1):
         if cancelled():
             raise Cancelled("排布已取消，原布局保持不变。")
@@ -107,18 +116,30 @@ def generate_layout(project: Project, region_uid: str, cancelled: Callable[[], b
                 continue
             actual = affinity.rotate(rectangle, params.angle, origin=(0, 0))
             lines = [[rotate(x, y+(k+.5)*params.row_spacing), rotate(x+params.row_length, y+(k+.5)*params.row_spacing)] for k in range(params.rows_per_plot)]
-            previous = old.get(_key(actual.wkt))
-            p = Plot(previous.uid if previous else uid(), new.uid, actual.wkt, i, j, lines,
+            wkt = actual.wkt
+            previous = previous_by_wkt.get(wkt)
+            if previous is None and (same_cell := previous_by_cell.get((i, j))) is not None:
+                if actual.equals_exact(from_wkt(same_cell.geometry), roundoff, normalize=True):
+                    previous = same_cell
+                    wkt = same_cell.geometry
+            if previous is None and previous_by_wkt:
+                # Older projects can store the same footprint with a different ring order.
+                if previous_by_key is None:
+                    previous_by_key = {_key(p.geometry): p for p in region.plots}
+                previous = previous_by_key.get(_key(wkt))
+            if previous is not None and wkt == previous.geometry and lines != previous.row_lines:
+                if _same_rows(lines, previous.row_lines, roundoff):
+                    lines = [[list(point) for point in line] for line in previous.row_lines]
+            p = Plot(previous.uid if previous else uid(), new.uid, wkt, i, j, lines,
                      number=previous.number if previous else 0, material=previous.material if previous else None)
             new.plots.append(p)
-            cells[(i,j)] = p
+            cells[i][j] = p
     # Consecutive rows with the same contiguous column span form one work block.
     previous_runs = {}
     block = 0
-    for i in sorted({ij[0] for ij in cells}):
-        cols = sorted(j for ii,j in cells if ii == i)
+    for i, row in cells.items():
         runs = []
-        for j in cols:
+        for j in row:
             if not runs or j != runs[-1][-1]+1:
                 runs.append([j])
             else:
@@ -133,16 +154,16 @@ def generate_layout(project: Project, region_uid: str, cancelled: Callable[[], b
                 block_id = block
             current[span] = (i, block_id)
             for j in run:
-                cells[i,j].block = block_id
+                row[j].block = block_id
         previous_runs = current
     retained = {p.uid for p in new.plots}
     removed = [p for p in region.plots if p.uid not in retained]
-    new.stale = False
     # A changed block partition must not reuse a start setting for another physical block.
     if [(p.uid,p.block) for p in new.plots] != [(p.uid,p.block) for p in region.plots]:
         new.block_starts = {}
-    return new, {"added": sum(p.uid not in old_ids for p in new.plots),
-                 "removed": len(removed), "retained": len(new.plots)-sum(p.uid not in old_ids for p in new.plots),
+    added = sum(p.uid not in old_ids for p in new.plots)
+    return new, {"added": added,
+                 "removed": len(removed), "retained": len(new.plots)-added,
                  "unassigned": [dict(p.material, removed_plot_uid=p.uid, reason="布局重算移除") for p in removed if p.material]}
 
 
@@ -151,21 +172,29 @@ def _key(wkt: str) -> str:
     return normalize(set_precision(from_wkt(wkt), 1e-7)).wkt
 
 
+def _same_rows(lines: list, saved: list, tolerance: float) -> bool:
+    return len(lines) == len(saved) and all(
+        len(a) == len(b) and all(math.dist(start, end) <= tolerance for start, end in zip(a, b))
+        for a, b in zip(lines, saved)
+    )
+
+
 def apply_layout(project: Project, region: Region, changes: dict) -> None:
     project.begin_edit()
     index = next(i for i,r in enumerate(project.regions) if r.uid == region.uid)
     project.regions[index] = region
     project.unassigned.extend(changes["unassigned"])
-    used = {p.number for p in project.all_plots() if p.number}
-    number = max(used, default=0)+1
+    number = max((p.number for r in project.regions for p in r.plots if p.number), default=0)+1
     from ..core import normalize_corner
     vertical, horizontal = normalize_corner(region.field_start)
-    rows = sorted({p.grid_row for p in region.plots}, reverse=vertical == "bottom")
-    for index, row in enumerate(rows):
+    by_row = defaultdict(list)
+    for plot in region.plots:
+        by_row[plot.grid_row].append(plot)
+    for index, row in enumerate(sorted(by_row, reverse=vertical == "bottom")):
         reverse = horizontal == "right"
         if region.field_mode == "serpentine" and index % 2:
             reverse = not reverse
-        for p in sorted((p for p in region.plots if p.grid_row == row), key=lambda p:p.grid_col, reverse=reverse):
+        for p in sorted(by_row[row], key=lambda p:p.grid_col, reverse=reverse):
             if not p.number:
                 p.number = number
                 number += 1

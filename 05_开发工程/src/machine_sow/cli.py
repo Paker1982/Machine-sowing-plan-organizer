@@ -3,11 +3,10 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-import pandas as pd
+from typing import TYPE_CHECKING
 
-from .excel_io import save_workbook
-from .plan import generate_plan
-from .materials import read_material_file
+if TYPE_CHECKING:
+    import pandas as pd
 
 
 def parse_args() -> argparse.Namespace:
@@ -35,6 +34,10 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+    from .excel_io import save_workbook
+    from .plan import generate_plan
+    from .materials import read_material_file
+
     material_df: pd.DataFrame | None = None
     material_name_col = args.material_name_col
     field_id_col = args.field_id_col

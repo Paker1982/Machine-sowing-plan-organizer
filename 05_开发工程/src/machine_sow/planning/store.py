@@ -8,6 +8,7 @@ import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import shutil
 import sqlite3
+import sys
 import tempfile
 import zipfile
 
@@ -50,6 +51,25 @@ def _snapshot_data(payload: str) -> dict:
     return data
 
 
+def _publish_new_database(staged: Path, target: Path) -> None:
+    """Install the completed database without replacing a file created during copying."""
+    try:
+        if os.name == "nt":
+            staged.rename(target)  # Windows rename refuses an existing destination.
+        elif sys.platform == "darwin":
+            # macOS also supports exclusive rename on volumes without hard links.
+            import ctypes
+            rename = ctypes.CDLL(None, use_errno=True).renamex_np
+            rename.argtypes = (ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint)
+            if rename(os.fsencode(staged), os.fsencode(target), 0x4) != 0:  # RENAME_EXCL
+                error = ctypes.get_errno()
+                raise OSError(error, os.strerror(error), str(target))
+        else:
+            os.link(staged, target)
+    except FileExistsError as exc:
+        raise ValueError("另存请使用新文件名，避免覆盖已有工程。") from exc
+
+
 class ProjectStore:
     """OS-owned byte lock + SQLite transactions. Lock released automatically on process death."""
     def __init__(self,path: str | Path):
@@ -90,17 +110,23 @@ class ProjectStore:
                 with closing(sqlite3.connect(self.path.with_suffix(".backup.sqlite"))) as backup:
                     db.backup(backup)
             with db:
-                db.execute("CREATE TABLE IF NOT EXISTS project (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)")
-                db.execute("CREATE TABLE IF NOT EXISTS snapshots (revision INTEGER PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL)")
-                payload=json.dumps(data,ensure_ascii=False,allow_nan=False)
-                db.execute("INSERT OR REPLACE INTO project VALUES (1,?)",(payload,))
-                if project.published:
-                    existing=db.execute("SELECT data FROM snapshots WHERE revision=?",(project.revision,)).fetchone()
-                    if existing and _snapshot_data(existing[0])!=data:
-                        raise ValueError("不能覆盖已冻结的布局版本。请建立新版本。")
-                    db.execute("INSERT OR IGNORE INTO snapshots VALUES (?,?,?)",(project.revision,payload,datetime.now(timezone.utc).isoformat()))
+                self._write_current(db, data)
 
-    def _collect_assets(self,data: dict) -> None:
+    @staticmethod
+    def _write_current(db, data):
+        db.execute("CREATE TABLE IF NOT EXISTS project (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS snapshots (revision INTEGER PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL)")
+        payload = json.dumps(data, ensure_ascii=False, allow_nan=False)
+        db.execute("INSERT OR REPLACE INTO project VALUES (1,?)", (payload,))
+        if data["published"]:
+            revision = data["revision"]
+            existing = db.execute("SELECT data FROM snapshots WHERE revision=?", (revision,)).fetchone()
+            if existing and _snapshot_data(existing[0]) != data:
+                raise ValueError("不能覆盖已冻结的布局版本。请建立新版本。")
+            db.execute("INSERT OR IGNORE INTO snapshots VALUES (?,?,?)",
+                       (revision, payload, datetime.now(timezone.utc).isoformat()))
+
+    def _collect_assets(self, data: dict, created=None) -> None:
         # Content-addressed copies retain originals and make projects movable.
         for ref in _asset_refs(data):
             original=_asset_path(ref["path"],self.path.parent)
@@ -113,24 +139,55 @@ class ProjectStore:
                 target=original if original.resolve().parent==folder.resolve() else folder/(digest[:16]+"_"+original.name)
                 if original.resolve()!=target.resolve() and not target.exists():
                     pending=target.with_suffix(target.suffix+".partial")
-                    shutil.copyfile(original,pending)
-                    os.replace(pending,target)
+                    try:
+                        shutil.copyfile(original,pending)
+                        os.replace(pending,target)
+                        if created is not None:
+                            created.append(target)
+                    finally:
+                        pending.unlink(missing_ok=True)
                 ref["path"]=target.relative_to(self.path.parent).as_posix()
                 ref["sha256"]=digest
             else:
                 ref["missing"]=True
 
     def copy_snapshots_from(self,source: ProjectStore) -> None:
+        with closing(sqlite3.connect(self.path)) as db, db:
+            self._copy_snapshots(db, source)
+
+    def _copy_snapshots(self, db, source, created=None):
         with closing(sqlite3.connect(f"{source.path.as_uri()}?mode=ro",uri=True)) as old:
-            records=old.execute("SELECT revision,data,created_at FROM snapshots").fetchall()
-        with closing(sqlite3.connect(self.path)) as db,db:
-            for revision,payload,created in records:
+            for revision,payload,timestamp in old.execute("SELECT revision,data,created_at FROM snapshots"):
                 data=json.loads(payload)
                 for ref in _asset_refs(data):
                     p=_asset_path(ref["path"],source.path.parent)
                     if p is not None:ref["path"]=str(p)
-                self._collect_assets(data)
-                db.execute("INSERT OR REPLACE INTO snapshots VALUES (?,?,?)",(revision,json.dumps(data,ensure_ascii=False,allow_nan=False),created))
+                self._collect_assets(data, created)
+                db.execute("INSERT OR REPLACE INTO snapshots VALUES (?,?,?)",(revision,json.dumps(data,ensure_ascii=False,allow_nan=False),timestamp))
+
+    def save_new_copy(self, project: Project, source: ProjectStore | None) -> None:
+        """Publish a new database only after the current state and every revision are ready."""
+        if self.path.exists():
+            raise ValueError("另存请使用新文件名，避免覆盖已有工程。")
+        assets = self.path.with_name(self.path.stem + "_附件")
+        assets_existed = assets.exists()
+        created = []
+        try:
+            with tempfile.TemporaryDirectory(dir=self.path.parent) as staging:
+                pending = Path(staging) / "project.sqlite"
+                data = project.to_dict()
+                self._collect_assets(data, created)
+                with closing(sqlite3.connect(pending)) as db, db:
+                    self._write_current(db, data)
+                    if source is not None:
+                        self._copy_snapshots(db, source, created)
+                _publish_new_database(pending, self.path)
+        except Exception:
+            for asset in created:
+                asset.unlink(missing_ok=True)
+            if not assets_existed and assets.is_dir() and not any(assets.iterdir()):
+                assets.rmdir()
+            raise
 
     def load(self) -> Project:
         with closing(sqlite3.connect(f"{self.path.as_uri()}?mode=ro",uri=True)) as db:

@@ -1,10 +1,10 @@
-# macOS Apple Silicon 启动与构建
+# V0.4.1 macOS Apple 芯片版启动与构建
 
-基于 V0.3.1 的本机试用适配。已验证环境为 macOS 27.0.1、arm64、Python 3.12；其他 Mac / Intel Mac 尚未验证。本次提供源码与构建配置，Mac 二进制包尚未作为 Release 附件上传。
+普通用户可下载 Mac 版 ZIP，解压后打开其中的 `.app`。本构建面向 Apple 芯片（arm64），采用本地临时签名，尚未经过 Apple 公证。Intel Mac 和其他 Mac 系统版本的运行情况需要分别验证。[V0.4.1 发布页](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.4.1) · [本版验证记录](../../docs/release-notes/V0.4.1更新记录_2026-12-01.md)
 
 ## 建立独立环境
 
-在完整仓库根目录执行；保留 `99_历史归档`，旧版回归测试需要其中的文件。`python3.12` 必须为已安装的 Apple Silicon Python。
+先安装 Apple 芯片版 Python 3.12，在完整仓库根目录执行下列命令。环境放在本地的 `local` 目录，首次安装需要访问依赖源。锁定清单包含桌面程序、测试、构建工具及图文手册使用的 Pillow。
 
 ```bash
 python3.12 -m venv local/macos-env
@@ -13,29 +13,26 @@ local/macos-env/bin/python -m pip install --no-build-isolation --no-deps -e './0
 local/macos-env/bin/python -m pip check
 ```
 
-依赖锁包含旧网页测试依赖。环境放在本地忽略目录，不覆盖旧 Windows 环境；首次安装需要访问依赖源。
-
 ## 启动与测试
 
-在仓库根目录执行：
+在仓库根目录设置解释器。源码启动器关闭后可继续运行测试。测试会读取 `99_历史归档` 下的兼容资料。
 
 ```bash
 export MACHINE_SOW_PYTHON="$PWD/local/macos-env/bin/python"
 '05_开发工程/packaging/macos/launch.command'
-cd '05_开发工程'
-QT_QPA_PLATFORM=offscreen "$MACHINE_SOW_PYTHON" -m pytest -q
+(cd '05_开发工程' && QT_QPA_PLATFORM=offscreen "$MACHINE_SOW_PYTHON" -m pytest -q)
 ```
 
-快捷键使用 Command+N/O/S、Command+Shift+S、Command+Z 和 Command+Shift+Z。“工具”菜单提供原机播模块，“帮助”菜单提供操作说明。工程移动时，SQLite 文件与同名附件目录需要一起复制；Windows 相对附件路径可直接读取。
+文件操作支持 Command+N/O/S 和 Command+Shift+S，撤销、重做使用 Command+Z 和 Command+Shift+Z。“工具”菜单提供原机播模块，“帮助”菜单提供操作说明。跨平台移动工程时，SQLite 与同目录的附件文件夹需要一起复制。
 
 ## 构建独立应用
 
-在仓库根目录执行以下命令：
+在仓库根目录执行构建。版本升级后需先重装当前项目，使环境中安装的项目元数据与 `pyproject.toml` 一致。
 
 ```bash
 '05_开发工程/packaging/macos/build.sh' --python "$PWD/local/macos-env/bin/python" --output-root "$PWD/local/macos-build"
 ```
 
-构建要求已有隔离环境及锁定依赖，不自动安装。每次构建生成独立时间目录；完整应用位于输出目录的 `dist/<时间>/机播方案整理软件_V<版本>_macOS_arm64.app`。搬移时复制完整 `.app`，无需附带 Python 环境和源码。
+构建脚本核对架构、版本和依赖，生成 `dist/<时间>/机播方案整理软件_V0.4.1_macOS_arm64.app`，校验临时签名，并运行冻结包自检。每次运行的构建日志和验收输出保存在指定输出目录的 `evidence` 子目录。
 
-构建包含本地临时签名校验和打包自检。临时签名不是 Apple Developer ID 签名或 Apple 公证；本机启动通过不等于可在其他 Mac 直接运行。尚无另一台 Mac、Intel Mac 或完整 Cocoa 回归全过证据，详见 [Mac 适配与验收记录](../../docs/release-notes/V0.3.1_Mac适配_20261008.md)。
+V0.3.1 的早期 Mac 适配和 V0.4.0 的四步界面发布资料可分别查阅。[V0.3.1 Mac 适配记录](../../docs/release-notes/V0.3.1_Mac适配_20261008.md) · [V0.4.0 发行页](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.4.0)

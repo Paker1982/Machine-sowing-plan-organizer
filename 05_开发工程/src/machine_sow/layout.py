@@ -108,7 +108,6 @@ def matrix_from_column(layout_df: pd.DataFrame, value_column: str) -> list[list[
     length = int(layout_df["row_index"].max()) + 1
     width = int(layout_df["col_index"].max()) + 1
     matrix: list[list[object]] = [["" for _ in range(width)] for _ in range(length)]
-    for record in layout_df.to_dict("records"):
-        value = record[value_column]
-        matrix[int(record["row_index"])][int(record["col_index"])] = "" if pd.isna(value) else value
+    for row, col, value in zip(layout_df["row_index"], layout_df["col_index"], layout_df[value_column]):
+        matrix[int(row)][int(col)] = "" if pd.isna(value) else value
     return matrix

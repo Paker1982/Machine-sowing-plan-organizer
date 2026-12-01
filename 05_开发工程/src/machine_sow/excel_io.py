@@ -89,8 +89,8 @@ def write_matrix_sheet(ws: Worksheet, matrix: list[list[object]], text_cells: bo
 def write_table_sheet(ws: Worksheet, df: pd.DataFrame, text_columns: Iterable[str] | None = None) -> None:
     text_columns = set(text_columns or [])
     ws.append(list(df.columns))
-    for record in df.to_dict("records"):
-        ws.append(["" if _is_missing(record[column]) else record[column] for column in df.columns])
+    for values in df.itertuples(index=False, name=None):
+        ws.append(["" if _is_missing(value) else value for value in values])
 
     for col_index, column_name in enumerate(df.columns, start=1):
         if column_name in text_columns:

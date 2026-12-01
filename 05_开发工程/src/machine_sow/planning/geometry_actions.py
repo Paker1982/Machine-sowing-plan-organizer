@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import csv
 import math
+import logging
 from pathlib import Path
 
 from affine import Affine
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, Qt, Signal, Slot
 from PySide6.QtWidgets import QDialog,QDialogButtonBox,QFileDialog,QInputDialog,QLabel,QLineEdit,QMessageBox,QPlainTextEdit,QPushButton,QVBoxLayout
 from shapely import from_wkt, affinity
 from shapely.geometry import box
@@ -14,6 +16,30 @@ from .models import Region,uid
 from .geometry import polygon,validate_regions,Cancelled
 from .imagery import inspect_image,read_preview,calibrate_distance,calibrate_control_points
 from .store import checksum
+
+
+class TileSignals(QObject):
+    finished = Signal(object)
+
+
+class TileRead(QRunnable):
+    def __init__(self, reference, bounds, key, generation):
+        super().__init__()
+        self.reference = dict(reference, transform=tuple(reference["transform"]))
+        self.bounds = bounds
+        self.key = key
+        self.generation = generation
+        self.signals = TileSignals()
+
+    def run(self):
+        result = None
+        try:
+            result = read_preview(self.reference, self.bounds, max_size=1600)
+        except (ValueError, OSError):
+            pass
+        except Exception:
+            logging.getLogger(__name__).exception("Failed to decode the map viewport")
+        self.signals.finished.emit(result)
 
 
 class GeometryActionsMixin:
@@ -70,7 +96,7 @@ class GeometryActionsMixin:
         name,ok=QInputDialog.getText(self,"重命名","分区名称",text=r.name)
         if ok and name.strip():
             if any(q.uid!=r.uid and q.name==name.strip() for q in self.project.regions):self.error("分区名称重复。");return
-            self.checkpoint();r.name=name.strip();self.refresh()
+            self.checkpoint();r.name=name.strip();self.refresh(layout_changed=False, appearance_region=r)
 
     def delete_region(self):
         r=self.region()
@@ -84,7 +110,7 @@ class GeometryActionsMixin:
         if self.loading or not self.region():return
         if locked and self.pending and not self.apply_parameters():
             self.loading=True;self.locked.setChecked(False);self.loading=False;return
-        self.checkpoint();self.region().locked=locked;self.refresh()
+        self.checkpoint();self.region().locked=locked;self.refresh(layout_changed=False)
 
     def edit_nodes(self):
         r=self.region()
@@ -148,15 +174,55 @@ class GeometryActionsMixin:
             self.canvas.set_image(pixels,t);self.refresh(True)
         self.run_task("读取影像元数据与缩略图…",work,done)
 
+    def schedule_tile(self):
+        self._tile_generation += 1
+        self.tile_timer.start()
+
+    def _tile_key(self):
+        ref = self.project.image
+        if not ref:
+            return None
+        rect = self.canvas.mapToScene(self.canvas.viewport().rect()).boundingRect()
+        bounds = (rect.left(), rect.top(), rect.right(), rect.bottom())
+        # Saving rehydrates this descriptor and can relocate byte-identical attachments.
+        source = ("sha256", ref["sha256"]) if ref.get("sha256") else ("path", ref["path"])
+        return (self.project.uid, source, ref.get("source_crs"), ref.get("working_crs"),
+                tuple(ref["transform"]), bounds)
+
     def reload_tile(self):
-        if not self.project.image or self.thread:return
-        ref=self.project.image
-        if not Path(ref["path"]).exists():return
-        rect=self.canvas.mapToScene(self.canvas.viewport().rect()).boundingRect()
-        try:
-            pixels,t=read_preview(ref,(rect.left(),rect.top(),rect.right(),rect.bottom()),max_size=1600)
-            self.canvas.set_image(pixels,t,tile=True)
-        except (ValueError,OSError):pass
+        if self.thread or not self.project.image:
+            return
+        if self._tile_request is not None:
+            self._tile_queued = True
+            return
+        key = self._tile_key()
+        if self.canvas.tile is not None and key == self._last_tile:
+            return
+        task = TileRead(self.project.image, key[-1], key, self._tile_generation)
+        task.signals.finished.connect(self.tile_read_finished, Qt.QueuedConnection)
+        self._tile_request = task
+        QThreadPool.globalInstance().start(task)
+
+    @Slot(object)
+    def tile_read_finished(self, result):
+        task = self._tile_request
+        self._tile_request = None
+        queued = self._tile_queued
+        if task.generation == self._tile_generation:
+            current = self._tile_key()
+            if current is not None and current[0] == task.key[0]:
+                if current != task.key:
+                    # A legacy image can acquire its first checksum during save.
+                    # A changed calibration or bounds also needs fresh pixels.
+                    queued = True
+                elif result is not None:
+                    self.canvas.set_image(*result, tile=True)
+                    self._last_tile = current
+                elif self.project.image["path"] != task.reference["path"]:
+                    queued = True
+        self._tile_queued = False
+        if queued and not self.tile_timer.isActive():
+            self.reload_tile()
 
     def accept_pair(self,mode,points):
         a,b=points;distance=math.dist(a,b)

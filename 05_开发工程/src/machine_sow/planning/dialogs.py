@@ -1,13 +1,9 @@
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QFormLayout,QHBoxLayout,QPushButton,QComboBox,QTableWidget,QTableWidgetItem,
-                             QDialogButtonBox,QLabel,QFileDialog,QSpinBox,QLineEdit,QMessageBox,QCheckBox)
-import pandas as pd
+                             QDialogButtonBox,QLabel,QFileDialog,QSpinBox,QMessageBox)
 
 from ..core import CORNER_DISPLAY
-from ..plan import generate_plan
-from ..excel_io import save_workbook
 from .materials import read_source
 
 
@@ -67,6 +63,9 @@ class LegacyDialog(QDialog):
 
     def generate(self):
         try:
+            import pandas as pd
+            from ..plan import generate_plan
+
             mode=self.material_mode.currentIndex()
             if mode and self.rows is None:raise ValueError("选择了材料导入，请先成功读取文件，或明确选择不导入材料。")
             df=pd.DataFrame([r["fields"] for r in self.rows]) if mode else None
@@ -75,10 +74,10 @@ class LegacyDialog(QDialog):
             self.result=generate_plan(length=self.length.value(),width=self.width.value(),field_start=self.field_start.currentText(),
                 field_traversal_mode="serpentine" if self.mode.currentIndex()==0 else "row_restart",machine_start=self.machine_start.currentText(),port_count=int(self.ports.currentText()),
                 material_df=df,material_mode=("sequential" if mode==1 else "by_field_id") if mode else None,material_name_col=self.name.currentText(),field_id_col=self.number.currentText())
-            records=self.result.layout_df.fillna("");self.table.setRowCount(min(1000,len(records)));self.table.setColumnCount(len(records.columns));self.table.setHorizontalHeaderLabels(list(records.columns))
-            for i,record in enumerate(records.iloc[:1000].itertuples(index=False)):
+            records=self.result.layout_df.iloc[:1000].fillna("");self.table.setRowCount(len(records));self.table.setColumnCount(len(records.columns));self.table.setHorizontalHeaderLabels(list(records.columns))
+            for i,record in enumerate(records.itertuples(index=False)):
                 for j,v in enumerate(record):self.table.setItem(i,j,QTableWidgetItem(str(v)))
-            self.status.setText(f"容量 {len(records)}；未安排 {len(self.result.unassigned_df)}；"+"；".join(i.message for i in self.result.issues))
+            self.status.setText(f"容量 {len(self.result.layout_df)}；未安排 {len(self.result.unassigned_df)}；"+"；".join(i.message for i in self.result.issues))
             return True
         except Exception as exc:self.result=None;QMessageBox.warning(self,"无法生成",str(exc));return False
 
@@ -86,5 +85,7 @@ class LegacyDialog(QDialog):
         if not self.generate():return
         path,_=QFileDialog.getSaveFileName(self,"导出旧模式工作簿","矩形_机播方案.xlsx","Excel (*.xlsx)")
         if path:
-            try:save_workbook(self.result,path);self.status.setText("已导出："+path)
+            try:
+                from ..excel_io import save_workbook
+                save_workbook(self.result,path);self.status.setText("已导出："+path)
             except Exception as exc:QMessageBox.warning(self,"导出失败",str(exc))

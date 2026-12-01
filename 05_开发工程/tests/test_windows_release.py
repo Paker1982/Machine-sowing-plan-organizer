@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 def test_native_release_excludes_web_runtime_and_console():
     spec=(ROOT/"packaging/windows/machine_sow.spec").read_text(encoding="utf-8")
     assert "console=False" in spec
-    assert '"machine_sow.web_app"' in spec and "excludes=" in spec
+    assert '"streamlit"' in spec and "excludes=" in spec
     assert '"machine_sow.planning.app"' in spec
     assert "QtWebEngine" in spec
     assert '"proj_data/**/*"' in spec
@@ -21,8 +21,8 @@ def test_release_runs_frozen_domain_and_native_window_acceptance():
     assert "Remove-Item -Recurse" not in script
 
 
-def test_streamlit_is_optional_and_native_dependencies_are_pinned():
+def test_native_dependencies_are_pinned_without_the_web_stack():
     project=tomllib.loads((ROOT/"pyproject.toml").read_text(encoding="utf-8"))["project"]
     assert all("==" in x for x in project["dependencies"])
     assert not any(x.startswith("streamlit") for x in project["dependencies"])
-    assert project["optional-dependencies"]["legacy-web"]==["streamlit==1.58.0"]
+    assert "legacy-web" not in project["optional-dependencies"]

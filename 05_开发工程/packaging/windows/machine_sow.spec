@@ -11,10 +11,10 @@ a = Analysis(
     binaries=[],
     hiddenimports=collect_submodules("rasterio") + ["machine_sow.planning.app"],
     hookspath=[], runtime_hooks=[str(Path(SPECPATH) / "native_runtime_hook.py")],
-    excludes=["streamlit", "machine_sow.web_app", "machine_sow.legacy_launcher", "pytest", "pytestqt", "PyInstaller", "matplotlib", "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtQml", "IPython", "notebook"],
+    excludes=["streamlit", "pytest", "pytestqt", "PyInstaller", "matplotlib", "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtQml", "IPython", "notebook"],
     noarchive=False, optimize=0,
 )
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="机播方案整理软件", debug=False,
           bootloader_ignore_signals=False, strip=False, upx=False, console=False)
-coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="机播方案整理软件_V0.4.0_Windows_x64")
+coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="机播方案整理软件_V0.4.1_Windows_x64")

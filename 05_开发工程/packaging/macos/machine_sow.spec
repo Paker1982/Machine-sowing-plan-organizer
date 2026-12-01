@@ -22,7 +22,7 @@ a = Analysis(
     hookspath=[],
     runtime_hooks=[str(Path(SPECPATH) / "native_runtime_hook.py")],
     excludes=[
-        "streamlit", "machine_sow.web_app", "machine_sow.legacy_launcher",
+        "streamlit",
         "pytest", "pytestqt", "PyInstaller", "matplotlib",
         "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtQml",
         "IPython", "notebook",

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "machine-sow"
-version = "0.4.0"
+version = "0.4.1"
 description = "机播方案整理软件"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -21,7 +21,6 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest==9.1.1", "pytest-qt==4.5.0"]
 build = ["pyinstaller==6.21.0"]
-legacy-web = ["streamlit==1.58.0"]
 
 [project.scripts]
 machine-sow = "machine_sow.cli:main"

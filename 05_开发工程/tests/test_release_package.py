@@ -22,13 +22,11 @@ def test_project_uses_src_layout_and_removes_legacy_runtime_files():
         "cli.py",
         "core.py",
         "desktop_launcher.py",
-        "legacy_launcher.py",
         "excel_io.py",
         "layout.py",
         "materials.py",
         "models.py",
         "plan.py",
-        "web_app.py",
     }
 
     assert {path.name for path in PACKAGE.glob("*.py")} == expected_modules
@@ -50,7 +48,7 @@ def test_pyproject_is_the_single_version_and_dependency_configuration():
         config = tomllib.load(handle)
 
     project = config["project"]
-    assert project["version"] == "0.4.0"
+    assert project["version"] == "0.4.1"
     assert project["requires-python"] == ">=3.11"
     assert project["dependencies"] == [
         "pandas==2.3.2",
@@ -64,7 +62,6 @@ def test_pyproject_is_the_single_version_and_dependency_configuration():
     assert project["optional-dependencies"] == {
         "dev": ["pytest==9.1.1", "pytest-qt==4.5.0"],
         "build": ["pyinstaller==6.21.0"],
-        "legacy-web": ["streamlit==1.58.0"],
     }
     assert project["scripts"] == {
         "machine-sow": "machine_sow.cli:main",
@@ -80,7 +77,7 @@ def test_pyproject_is_the_single_version_and_dependency_configuration():
 
 def test_source_checkout_version_comes_from_pyproject_without_a_literal_copy():
     init_source = (PACKAGE / "__init__.py").read_text(encoding="utf-8")
-    assert '"0.4.0"' not in init_source
+    assert '"0.4.1"' not in init_source
 
     completed = subprocess.run(
         [sys.executable, "-c", "import machine_sow; print(machine_sow.__version__)"],
@@ -92,7 +89,7 @@ def test_source_checkout_version_comes_from_pyproject_without_a_literal_copy():
         check=False,
     )
     assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.strip() == "0.4.0"
+    assert completed.stdout.strip() == "0.4.1"
 
 
 def test_compatibility_bridge_and_module_entrypoints_show_help():
@@ -114,3 +111,18 @@ def test_compatibility_bridge_and_module_entrypoints_show_help():
         )
         assert completed.returncode == 0, completed.stderr
         assert "usage:" in completed.stdout
+
+
+def test_native_entry_points_defer_rectangular_workbook_dependencies():
+    subprocess.run(
+        [sys.executable, "-c", """
+import sys
+from machine_sow import cli
+assert "pandas" not in sys.modules and "openpyxl" not in sys.modules
+from machine_sow.planning.app import MainWindow
+assert "pandas" not in sys.modules
+"""],
+        cwd=ROOT,
+        env=_subprocess_env(),
+        check=True,
+    )

@@ -1,1 +1,1 @@
-"""Native desktop planning domain; independent of Qt and the legacy web UI."""
+"""Field planning, sowing and project management for the desktop application."""

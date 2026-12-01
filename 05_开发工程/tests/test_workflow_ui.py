@@ -76,18 +76,32 @@ def test_tool_refused_without_field_leaves_pan_checked(window,monkeypatch):
     assert window.map_toolbar.mode_actions["pan"].isChecked() and not window.map_toolbar.mode_actions["region"].isChecked()
 
 
+def _focus_map(window, qtbot):
+    with qtbot.waitExposed(window):
+        window.show()
+    with qtbot.waitActive(window):
+        window.raise_()
+        window.activateWindow()
+        window.windowHandle().requestActivate()
+    window.canvas.setFocus()
+    qtbot.waitUntil(window.canvas.hasFocus)
+
+
 def test_single_key_tools_only_fire_on_the_map(window,qtbot):
     from PySide6.QtTest import QTest
-    _with_region(window);window.show();window.activateWindow();qtbot.waitExposed(window)
+    _with_region(window)
+    _focus_map(window, qtbot)
     handle=window.windowHandle()  # through the window system, so the shortcut map is consulted
-    window.canvas.setFocus();qtbot.wait(20)
     QTest.keyClick(handle,Qt.Key_R)
     assert window.canvas.mode=="region" and window.map_toolbar.mode_actions["region"].isChecked()
     QTest.keyClick(handle,Qt.Key_R)
     assert window.canvas.mode=="region","再按一次不应丢弃正在画的点"
     QTest.keyClick(handle,Qt.Key_Escape)
     assert window.canvas.mode=="pan"
-    spin=window.inputs["row_length"];spin.setFocus();qtbot.wait(20);QTest.keyClick(handle,Qt.Key_R)
+    spin = window.inputs["row_length"]
+    spin.setFocus()
+    qtbot.waitUntil(spin.hasFocus)
+    QTest.keyClick(handle,Qt.Key_R)
     assert window.canvas.mode=="pan"
 
 
@@ -137,11 +151,7 @@ def test_repeat_shortcut_keeps_drawn_points(window, qtbot):
     from PySide6.QtTest import QTest
 
     _with_region(window)
-    window.show()
-    window.activateWindow()
-    qtbot.waitExposed(window)
-    window.canvas.setFocus()
-    qtbot.wait(20)
+    _focus_map(window, qtbot)
     QTest.keyClick(window.windowHandle(), Qt.Key_R)
     window.canvas.points = [[1, 2], [2, 3]]
     QTest.keyClick(window.windowHandle(), Qt.Key_R)

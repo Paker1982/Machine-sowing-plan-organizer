@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
+from itertools import count
 from pathlib import Path
 
 from PySide6.QtWidgets import QFileDialog,QInputDialog,QMessageBox
@@ -12,6 +14,17 @@ from .imagery import read_preview
 from .store import ProjectStore
 from .sowing import validate_for_export
 from .export import export_workbook,export_coordinates
+
+
+def _result_directory(directory, revision):
+    name = f"机播结果_v{revision}_" + datetime.now().strftime("%Y%m%d_%H%M%S")
+    for number in count(1):
+        path = Path(directory) / (name if number == 1 else f"{name}_{number}")
+        try:
+            path.mkdir()
+        except FileExistsError:
+            continue
+        return path
 
 
 class FileActionsMixin:
@@ -62,37 +75,40 @@ class FileActionsMixin:
         if self.pending and not self.apply_parameters():return False
         if not self.store:return self.save_as()
         try:
-            self.store.save(self.project);self.project=self.store.load();self.dirty=False;self.refresh();return True
+            self.store.save(self.project);self.project=self.store.load();self.dirty=False;self.refresh(layout_changed=False);return True
         except Exception as exc:self.error(exc);return False
 
     def save_as(self):
         if self.pending and not self.apply_parameters():return False
-        path,_=QFileDialog.getSaveFileName(self,"另存工程",self.project.name+".sqlite","机播工程 (*.sqlite)")
+        return self._save_copy(self.project, self.store)
+
+    def _save_copy(self, project, source, *, restoring=False):
+        path,_=QFileDialog.getSaveFileName(self,"另存工程",project.name+".sqlite","机播工程 (*.sqlite)")
         if not path:return False
-        if self.store and self.store.path==Path(path).resolve():return self.save()
+        if not restoring and self.store and self.store.path==Path(path).resolve():return self.save()
         store=None
         try:
-            if Path(path).exists():raise ValueError("另存请使用新文件名，避免覆盖已有工程。")
-            store=ProjectStore(path);store.save(self.project)
-            if self.store:store.copy_snapshots_from(self.store)
-            if self.store:self.store.close()
-            self.store=store;self.project=store.load();self.dirty=False;self.refresh();return True
+            store=ProjectStore(path)
+            store.save_new_copy(project, source)
+            saved=store.load()
         except Exception as exc:
-            if store and store is not self.store:store.close()
+            if store:store.close()
             self.error(exc);return False
+        if self.store:self.store.close()
+        self.store=store;self.project=saved;self.dirty=False;self.pending=False
+        if restoring:
+            self.undo_stack.clear();self.redo_stack.clear();self.selected_uid=None
+            self.sync_image()
+        self.refresh(fit=restoring)
+        return True
 
     def restore_backup(self):
         if not self.can_discard():return
         path,_=QFileDialog.getOpenFileName(self,"读取备份","","项目备份 (*.backup.sqlite *.sqlite)")
         if not path:return
         try:
-            with ProjectStore(path) as source:project=source.load()
-            old_project,old_store=self.project,self.store
-            self.project=project;self.store=None;self.dirty=True
-            if self.save_as():
-                if old_store:old_store.close()
-                self.sync_image();self.refresh(True)
-            else:self.project=old_project;self.store=old_store;self.refresh()
+            with ProjectStore(path) as source:
+                self._save_copy(source.load(), source, restoring=True)
         except Exception as exc:self.error(exc)
 
     def portable(self):
@@ -109,14 +125,14 @@ class FileActionsMixin:
         if not self.save():return
         directory=QFileDialog.getExistingDirectory(self,"选择结果存放目录")
         if not directory:return
-        from datetime import datetime
-        target=Path(directory)/(f"机播结果_v{self.project.revision}_"+datetime.now().strftime("%Y%m%d_%H%M%S"))
-        target.mkdir(exist_ok=False)
+        try:target=_result_directory(directory, self.project.revision)
+        except OSError as exc:self.error(exc);return
         snapshot=self.project.clone();snapshot.published=True
         def work(stop):
             export_workbook(snapshot,target/"分区_机播方案.xlsx",stop)
             if stop():raise Cancelled("导出已取消，未冻结项目。")
             export_coordinates(snapshot,target/"小区坐标.csv")
+            if stop():raise Cancelled("导出已取消，未冻结项目。")
             (target/"项目快照.json").write_text(json.dumps(snapshot.to_dict(),ensure_ascii=False,indent=2),encoding="utf-8")
             return target
         def done(folder):
@@ -125,7 +141,7 @@ class FileActionsMixin:
                 snapshot.history.append({"导出目录":str(folder),"布局版本":snapshot.revision})
                 # Each export is immutable; repeating an unchanged export preserves its saved snapshot.
                 if self.project.published:snapshot.history=self.project.history
-                self.store.save(snapshot);self.project=self.store.load();self.dirty=False;self.refresh()
+                self.store.save(snapshot);self.project=self.store.load();self.dirty=False;self.refresh(layout_changed=False)
                 (folder/"导出完成.txt").write_text(f"项目 {snapshot.uid}\n布局 v{snapshot.revision}\n所有结果来自同一布局快照。\n",encoding="utf-8")
                 QMessageBox.information(self,"已导出并冻结",str(folder))
             except Exception as exc:self.error("结果未完成，未写入完成标记："+str(exc))

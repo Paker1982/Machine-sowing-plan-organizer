@@ -20,9 +20,5 @@ if [[ -z "$PYTHON_BIN" || ! -x "$PYTHON_BIN" ]]; then
 fi
 export PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
 export PYTHONPATH="$SOURCE_DIR/src"
-"$PYTHON_BIN" -c 'import sys; assert sys.version_info >= (3, 11), "需要 Python 3.11+"; import PySide6, shapely, pyproj, rasterio' || {
-    printf '%s\n' 'Mac 依赖尚未齐全；请使用隔离环境的安装步骤，启动器不会自动改动系统。' >&2
-    exit 2
-}
 cd -- "$SOURCE_DIR"
-exec "$PYTHON_BIN" -B -s -m machine_sow.desktop_launcher "$@"
+exec "$PYTHON_BIN" -B -s "$SOURCE_DIR/src/machine_sow/desktop_launcher.py" "$@"

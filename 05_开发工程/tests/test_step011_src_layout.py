@@ -12,7 +12,6 @@ SRC_PACKAGE = ROOT / "src" / "machine_sow"
 
 def test_runtime_is_moved_to_src_layout() -> None:
     assert SRC_PACKAGE.is_dir()
-    assert (SRC_PACKAGE / "web_app.py").is_file()
     assert (SRC_PACKAGE / "desktop_launcher.py").is_file()
     assert (SRC_PACKAGE / "__main__.py").is_file()
     assert not (ROOT / "machine_sow").exists()
@@ -42,7 +41,7 @@ def test_legacy_release_helpers_are_removed_or_archived() -> None:
 def test_pyproject_is_the_single_release_configuration() -> None:
     data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     project = data["project"]
-    assert project["version"] == "0.4.0"
+    assert project["version"] == "0.4.1"
     assert project["requires-python"] == ">=3.11"
     assert project["dependencies"] == [
         "pandas==2.3.2",
@@ -56,7 +55,6 @@ def test_pyproject_is_the_single_release_configuration() -> None:
     assert data["project"]["optional-dependencies"] == {
         "dev": ["pytest==9.1.1", "pytest-qt==4.5.0"],
         "build": ["pyinstaller==6.21.0"],
-        "legacy-web": ["streamlit==1.58.0"],
     }
     assert project["scripts"] == {
         "machine-sow": "machine_sow.cli:main",

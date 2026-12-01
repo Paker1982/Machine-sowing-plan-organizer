@@ -204,3 +204,173 @@ def test_long_coordinate_caption_fits_png_and_landscape_pdf(window,tmp_path):
     media=re.search(rb'/MediaBox\s*\[\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)',(tmp_path/'map.pdf').read_bytes())
     assert media and float(media[3])>float(media[4]),'PDF 应为横向页面'
     assert window.project.to_dict()==before
+
+
+def test_labels_and_material_refresh_reuse_geometry_and_keep_tables_in_sync(window):
+    region, changes = generate_layout(window.project, window.selected_uid)
+    apply_layout(window.project, region, changes)
+    window.refresh()
+    plot = region.plots[-1]
+    item = window.canvas.plot_items[plot.uid]
+    label = window.canvas.label_items[plot.uid]
+    count = len(window.canvas.scene().items())
+    window.label_choice.setCurrentText("材料")
+    assert label.text() == "空位"
+
+    plot.material = {"name": "0007", "material_id": "007", "entry_uid": "entry"}
+    window.refresh(layout_changed=False, appearance_region=region)
+    assert item is window.canvas.plot_items[plot.uid]
+    assert label.text() == "0007" and "0007" in item.toolTip()
+    assert len(window.canvas.scene().items()) == count
+    item.setSelected(True)
+    row = window.table.currentRow()
+    assert window.table.item(row, 7).text() == plot.uid
+    assert window.table.item(row, 3).text() == "0007"
+
+    window.preview_events()
+    model = window.events.model()
+    headers = [model.headerData(i, Qt.Horizontal) for i in range(model.columnCount())]
+    assert window.events.rowCount() == 80 and "材料ID" in headers
+    values = [window.events.item(i, headers.index("材料ID")).text() for i in range(80)]
+    assert "007" in values and "" in values
+    window.refresh(layout_changed=False)
+    assert model.rowCount() == 0
+    assert headers == [model.headerData(i, Qt.Horizontal) for i in range(model.columnCount())]
+
+
+@pytest.mark.parametrize("change", ["zoom", "new_project", "calibration", "image"])
+def test_tile_read_uses_only_latest_view_on_gui_thread(window, qtbot, monkeypatch, qapp, change):
+    import threading
+    import numpy as np
+    from PySide6.QtCore import QThread
+    from machine_sow.planning import geometry_actions
+
+    first_started = threading.Event()
+    release = threading.Event()
+    reads, applied = [], []
+    window.project.image = {"path": "image.tif", "sha256": "first", "transform": [1, 0, 0, 0, -1, 0]}
+
+    def read(reference, bounds, max_size):
+        reads.append((bounds, QThread.currentThread() is qapp.thread()))
+        if len(reads) == 1:
+            first_started.set()
+            if not release.wait(5):
+                raise ValueError("test reader timed out")
+        return np.full((2, 2, 4), len(reads), dtype="uint8"), reference["transform"]
+
+    def apply(pixels, transform, tile):
+        applied.append((int(pixels[0, 0, 0]), QThread.currentThread() is qapp.thread()))
+
+    monkeypatch.setattr(geometry_actions, "read_preview", read)
+    monkeypatch.setattr(window.canvas, "set_image", apply)
+    window.reload_tile()
+    try:
+        qtbot.waitUntil(first_started.is_set)
+        if change == "new_project":
+            window.project = Project(image=dict(window.project.image))
+        elif change == "calibration":
+            window.project.image = dict(window.project.image, transform=[2, 0, 0, 0, -2, 0])
+        elif change == "image":
+            window.project.image = dict(window.project.image, sha256="replacement")
+        else:
+            for _ in range(3):
+                window.canvas.scale(1.25, 1.25)
+                window.schedule_tile()
+            window.tile_timer.stop()
+            window.reload_tile()
+    finally:
+        release.set()
+    qtbot.waitUntil(lambda: window._tile_request is None)
+    if change == "new_project":
+        assert len(reads) == 1 and not applied
+    else:
+        assert len(reads) == 2 and applied == [(2, True)]
+        if change == "zoom":
+            assert reads[0][0] != reads[1][0]
+    assert all(not in_gui for _, in_gui in reads)
+
+
+def test_export_cancel_after_coordinate_file_keeps_project_unpublished(window, qtbot, tmp_path, monkeypatch):
+    from threading import Event
+    from PySide6.QtWidgets import QFileDialog, QPushButton
+    from machine_sow.planning import file_actions
+    from machine_sow.planning.store import ProjectStore
+
+    region, changes = generate_layout(window.project, window.selected_uid)
+    apply_layout(window.project, region, changes)
+    window.refresh()
+    window.store = ProjectStore(tmp_path / "草稿.sqlite")
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: str(tmp_path))
+    monkeypatch.setattr(QMessageBox, "information", lambda *args: QMessageBox.Ok)
+    monkeypatch.setattr(window, "error", lambda message: None)
+
+    coordinates_written = Event()
+    resume_worker = Event()
+    write_coordinates = file_actions.export_coordinates
+
+    def pause_after_writing(*args, **kwargs):
+        write_coordinates(*args, **kwargs)
+        coordinates_written.set()
+        assert resume_worker.wait(10)
+
+    monkeypatch.setattr(file_actions, "export_coordinates", pause_after_writing)
+    window.export_results()
+    try:
+        qtbot.waitUntil(coordinates_written.is_set, timeout=5000)
+        window.progress.findChild(QPushButton).click()
+        assert window.worker.cancelled.is_set()
+    finally:
+        resume_worker.set()
+    qtbot.waitUntil(lambda: window.thread is None, timeout=5000)
+    assert not list(tmp_path.rglob("导出完成.txt"))
+    assert not window.project.published
+    assert not window.store.load().published
+
+
+@pytest.mark.parametrize("operation", ["save", "save_as", "save_as_old_path_unavailable", "legacy_first_save"])
+def test_inflight_tile_survives_project_save(window, qtbot, monkeypatch, tmp_path, operation):
+    from threading import Event
+    import numpy as np
+    from PySide6.QtWidgets import QFileDialog
+    from machine_sow.planning import geometry_actions
+    from machine_sow.planning.store import ProjectStore
+
+    original = tmp_path / "original.tif"
+    original.write_bytes(b"same raster content")
+    window.project.image = {"path": str(original), "transform": [1, 0, 0, 0, -1, 0]}
+    window.store = ProjectStore(tmp_path / "source.sqlite")
+    if operation != "legacy_first_save":
+        window.store.save(window.project)
+        window.project = window.store.load()
+    previous_image = window.project.image
+    reads, applied = [], []
+    started, resume = Event(), Event()
+
+    def read(reference, bounds, max_size):
+        reads.append(reference["path"])
+        started.set()
+        assert resume.wait(5)
+        if operation == "save_as_old_path_unavailable" and len(reads) == 1:
+            raise OSError("previous attachment is unavailable")
+        assert Path(reference["path"]).read_bytes() == b"same raster content"
+        return np.full((2, 2, 4), len(reads), dtype="uint8"), reference["transform"]
+
+    monkeypatch.setattr(geometry_actions, "read_preview", read)
+    monkeypatch.setattr(window.canvas, "set_image", lambda pixels, affine, tile: applied.append(int(pixels[0, 0, 0])))
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(tmp_path / "copy.sqlite"), ""))
+    window.reload_tile()
+    try:
+        qtbot.waitUntil(started.is_set)
+        save_as = operation in ("save_as", "save_as_old_path_unavailable")
+        save = window.save_as if save_as else window.save
+        assert save()
+        assert window.project.image is not previous_image
+        if save_as:
+            assert window.project.image["path"] != previous_image["path"]
+        if operation == "legacy_first_save":
+            assert "sha256" not in previous_image and window.project.image["sha256"]
+    finally:
+        resume.set()
+    qtbot.waitUntil(lambda: window._tile_request is None)
+    expected_reads = 2 if operation in ("legacy_first_save", "save_as_old_path_unavailable") else 1
+    assert len(reads) == expected_reads and applied == [expected_reads]

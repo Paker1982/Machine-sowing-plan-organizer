@@ -106,6 +106,76 @@ def test_save_as_copies_current_and_historical_assets_and_exports_portably(legac
     assert_portable_archive(archive, tmp_path/"解包", "新工程.sqlite")
 
 
+@pytest.mark.parametrize("outcome", ["restored", "cancelled", "invalid_history"])
+def test_restore_backup_through_desktop_keeps_history_or_original_window(
+        qtbot, monkeypatch, legacy_project, tmp_path, outcome):
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+    from machine_sow.planning.app import MainWindow
+
+    window = MainWindow()
+    qtbot.addWidget(window)
+    original = ProjectStore(tmp_path / "正在编辑.sqlite")
+    window.store = original
+    editing = window.project
+    window.pending = window.dirty = True
+    window.undo_stack, window.redo_stack = [editing.clone()], [editing.clone()]
+    destination = tmp_path / "恢复.sqlite"
+    errors = []
+    monkeypatch.setattr(window, "error", errors.append)
+    monkeypatch.setattr(window, "sync_image", lambda: None)
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.Discard)
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *args: (str(legacy_project), ""))
+    monkeypatch.setattr(QFileDialog, "getSaveFileName",
+                        lambda *args: ("" if outcome == "cancelled" else str(destination), ""))
+    if outcome == "invalid_history":
+        (legacy_project.parent / "工程_附件" / "历史材料.csv").write_text("内容已改")
+    before = digest(legacy_project)
+    window.restore_backup()
+    assert digest(legacy_project) == before
+    if outcome == "restored":
+        assert not errors
+        assert original.lock.closed
+        assert window.store.path == destination
+        assert window.project.revision == 2
+        assert not (window.pending or window.dirty or window.undo_stack or window.redo_stack)
+        _, snapshots = database_data(destination)
+        assert [s["revision"] for s in snapshots] == [1, 2]
+        archive = window.store.portable(tmp_path / "恢复.zip")
+        assert_portable_archive(archive, tmp_path / "重开", destination.name)
+    else:
+        assert bool(errors) == (outcome == "invalid_history")
+        assert window.store is original and not original.lock.closed
+        assert window.project is editing and window.pending and window.dirty
+        assert len(window.undo_stack) == len(window.redo_stack) == 1
+        assert not destination.exists()
+        assert not (tmp_path / "恢复_附件").exists()
+    window.dirty = window.pending = False
+    window.close()
+
+
+def test_new_copy_preserves_a_destination_that_appears_during_copy(tmp_path, monkeypatch):
+    path = tmp_path / "另存.sqlite"
+    folder = tmp_path / "另存_附件"
+    folder.mkdir()
+    previous = folder / "已有文件"
+    previous.write_bytes(b"keep")
+    material = tmp_path / "来源.csv"
+    material.write_bytes(b"seed")
+    project = Project(sources=[{"path": str(material)}])
+    write_current = ProjectStore._write_current
+
+    def concurrent_creation(db, data):
+        write_current(db, data)
+        path.write_bytes(b"external project")
+
+    monkeypatch.setattr(ProjectStore, "_write_current", staticmethod(concurrent_creation))
+    with ProjectStore(path) as store, pytest.raises(ValueError, match="避免覆盖"):
+        store.save_new_copy(project, None)
+    assert path.read_bytes() == b"external project"
+    assert list(folder.iterdir()) == [previous]
+    assert previous.read_bytes() == b"keep"
+
+
 def assert_portable_archive(archive, extracted, database_name):
     with zipfile.ZipFile(archive) as bundle:
         names=bundle.namelist()

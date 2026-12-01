@@ -1,66 +1,68 @@
 from __future__ import annotations
 
+from contextlib import ExitStack, closing
 from pathlib import Path
 import csv
 import re
 from uuid import uuid4
 
-from openpyxl import load_workbook
-
 from .models import Project
 from .store import checksum
 
 
+def _excel_text(cell, title: str) -> str:
+    if cell.data_type == "f":
+        raise ValueError(f"{title}!{cell.coordinate} 是公式，请先提供值副本，避免读取过期计算结果。")
+    value = cell.value
+    if value is None:
+        return ""
+    if isinstance(value, (int, float)):
+        fmt = cell.number_format
+        if re.fullmatch(r"0+", fmt) and float(value).is_integer():
+            return str(int(value)).zfill(len(fmt))
+        if "0" in fmt and fmt not in ("General", "0", "0.0", "0.00"):
+            raise ValueError(f"{title}!{cell.coordinate} 数字格式含糊（{fmt}），请将标识符转为文本。")
+    return str(value)
+
+
 def read_source(path: str | Path, sheet: str | None = None) -> tuple[list[str], list[dict], dict]:
-    path=Path(path)
-    if path.suffix.lower()==".csv":
-        with path.open(encoding="utf-8-sig",newline="") as f:
-            table=list(csv.reader(f))
-        title="CSV"
-    elif path.suffix.lower()==".xlsx":
-        wb=load_workbook(path,read_only=True,data_only=False)
-        try:
-            ws=wb[sheet] if sheet else wb.active
-            title=ws.title
-            table=[]
-            for row in ws.iter_rows():
-                values=[]
-                for cell in row:
-                    if cell.data_type=="f":
-                        raise ValueError(f"{title}!{cell.coordinate} 是公式，请先提供值副本，避免读取过期计算结果。")
-                    value=cell.value
-                    if value is None: value=""
-                    elif isinstance(value,(int,float)):
-                        fmt=cell.number_format
-                        if re.fullmatch(r"0+",fmt) and float(value).is_integer():
-                            value=str(int(value)).zfill(len(fmt))
-                        elif "0" in fmt and fmt not in ("General","0","0.0","0.00"):
-                            raise ValueError(f"{title}!{cell.coordinate} 数字格式含糊（{fmt}），请将标识符转为文本。")
-                        else: value=str(value)
-                    else: value=str(value)
-                    values.append(value)
-                table.append(values)
-        finally:
-            wb.close()
-    else:
-        raise ValueError("材料文件支持 .xlsx 和 UTF-8 CSV。")
-    if not table:
-        raise ValueError("材料文件为空。")
-    columns=[str(v).strip() for v in table[0]]
-    while columns and not columns[-1]: columns.pop()
-    if not columns or any(not c for c in columns) or len(set(columns))!=len(columns):
-        raise ValueError("表头不能为空或重复，请检查首行字段。")
-    source_uid=str(uuid4())
-    rows=[]
-    for number,values in enumerate(table[1:],start=2):
-        if not any(str(v).strip() for v in values): continue
-        if any(str(v).strip() for v in values[len(columns):]):
-            raise ValueError(f"第 {number} 行超出表头列数。")
-        fields={key:str(values[i]) if i<len(values) else "" for i,key in enumerate(columns)}
-        rows.append({"entry_uid":str(uuid4()),"source_uid":source_uid,"source_row":number,"fields":fields})
-    if not rows: raise ValueError("材料文件没有数据行。")
-    source={"uid":source_uid,"path":str(path.resolve()),"sha256":checksum(path),"sheet":title,"columns":columns,"rows":rows}
-    return columns,rows,source
+    path = Path(path)
+    with ExitStack() as files:
+        if path.suffix.lower() == ".csv":
+            title = "CSV"
+            table = csv.reader(files.enter_context(path.open(encoding="utf-8-sig", newline="")))
+        elif path.suffix.lower() == ".xlsx":
+            from openpyxl import load_workbook
+
+            wb = files.enter_context(closing(load_workbook(path, read_only=True, data_only=False)))
+            ws = wb[sheet] if sheet else wb.active
+            title = ws.title
+            table = ([_excel_text(cell, title) for cell in row] for row in ws.iter_rows())
+        else:
+            raise ValueError("材料文件支持 .xlsx 和 UTF-8 CSV。")
+
+        header = next(table, None)
+        if header is None:
+            raise ValueError("材料文件为空。")
+        columns = [v.strip() for v in header]
+        while columns and not columns[-1]:
+            columns.pop()
+        if not columns or any(not c for c in columns) or len(set(columns)) != len(columns):
+            raise ValueError("表头不能为空或重复，请检查首行字段。")
+        source_uid = str(uuid4())
+        rows = []
+        for number, values in enumerate(table, start=2):
+            if not any(v.strip() for v in values):
+                continue
+            if any(v.strip() for v in values[len(columns):]):
+                raise ValueError(f"第 {number} 行超出表头列数。")
+            fields = {key: values[i] if i < len(values) else "" for i, key in enumerate(columns)}
+            rows.append({"entry_uid": str(uuid4()), "source_uid": source_uid, "source_row": number, "fields": fields})
+    if not rows:
+        raise ValueError("材料文件没有数据行。")
+    source = {"uid": source_uid, "path": str(path.resolve()), "sha256": checksum(path),
+              "sheet": title, "columns": columns, "rows": rows}
+    return columns, rows, source
 
 
 def allocate(project: Project, region_uid: str, rows: list[dict], source: dict, name_column: str,
@@ -72,20 +74,20 @@ def allocate(project: Project, region_uid: str, rows: list[dict], source: dict, 
     if name_column not in source["columns"] or (id_column and id_column not in source["columns"]):
         raise ValueError("请选择有效的材料列。")
     errors=[]
-    mapped=[]
-    for row in rows:
+    plots = region.plots if number_column else sorted(region.plots, key=lambda p: p.number)
+    number_map = {p.number: p for p in plots} if number_column else {}
+    assignments = {}
+    unassigned = []
+    for index, row in enumerate(rows):
         fields=row["fields"]
         name=fields[name_column].strip()
         identity=fields.get(id_column,"").strip() if id_column else ""
         if not name and not identity:
             errors.append(f"原始第 {row['source_row']} 行缺少材料名称和 ID；预留位置请使用明确名称。")
-        mapped.append({**row,"name":name or identity,"material_id":identity})
-    if errors: raise ValueError("\n".join(errors[:20]))
-    plots=sorted(region.plots,key=lambda p:p.number)
-    assignments={}
-    unassigned=[]
-    number_map={p.number:p for p in plots}
-    for index,row in enumerate(mapped):
+            if len(errors) == 20:
+                break
+            continue
+        row = {**row, "name": name or identity, "material_id": identity}
         if number_column:
             raw=row["fields"].get(number_column,"").strip()
             try:
@@ -102,6 +104,8 @@ def allocate(project: Project, region_uid: str, rows: list[dict], source: dict, 
                 unassigned.append({**row,"reason":"超出分区容量"}); continue
             p=plots[index]
         assignments[p.uid]=row
+    if errors:
+        raise ValueError("\n".join(errors))
     source={**source,"mapping":{"name":name_column,"id":id_column,"plot_number":number_column},"target_region_uid":region_uid}
     return {"assignments":assignments,"unassigned":unassigned,"source":source}
 
