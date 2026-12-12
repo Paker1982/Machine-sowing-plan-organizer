@@ -1,13 +1,13 @@
-# Machine Sow 命令行容器
+# Machine Sow V0.5.1 命令行容器
 
-镜像使用原矩形机播模块，可按行列数、起点和投种口生成九张工作表。它只包含命令行、Excel 处理和相应依赖。需要地图、试验设计或排布比较时，请使用[桌面版](../../../README.md)。
+[GitHub Packages 镜像](https://github.com/Paker1982/Machine-sowing-plan-organizer/pkgs/container/machine-sow)支持 Linux amd64 和 arm64。正式版标签为 `0.5.1`。镜像使用原矩形机播模块，可按行列数、起点和投种口生成九张工作表。它只包含命令行、Excel 处理和相应依赖。需要地图、试验设计或排布比较时，请使用[桌面版](../../../README.md)。
 
 ## 先做一次 4 行 × 10 列练习
 
 在已安装 Docker 的 macOS 或 Linux 终端运行。示例创建一个独立的练习目录，运行容器时只把该目录分享给程序。拉取镜像需要联网，生成工作簿时可以断网。
 
 ```bash
-image=ghcr.io/paker1982/machine-sow:0.5.1-preview.1
+image=ghcr.io/paker1982/machine-sow:0.5.1
 docker pull "$image"
 work=$(mktemp -d "$PWD/machine-sow.XXXXXX")
 docker run --rm --network=none --user "$(id -u):$(id -g)" \
@@ -41,4 +41,4 @@ docker build -f "$pack/Dockerfile" -t machine-sow:local .
 sh "$pack/smoke-test.sh" machine-sow:local
 ```
 
-[发布工作流](../../../.github/workflows/publish-container.yml)仅允许从 main 手动触发。发布标签需匹配 pyproject.toml 的版本，可加 `-preview.N` 或 `-rc.N`。两个 Linux 原生任务分别构建、测试、推送并重新拉取镜像。两项校验都通过后，才合并为同时支持 amd64 和 arm64 的版本标签。预览版不会写入 latest。
+[发布工作流](../../../.github/workflows/publish-container.yml)仅允许从 main 手动触发。发布标签需匹配 pyproject.toml 的版本，正式版填写 `0.5.1`，预览或候选版可加 `-preview.N` 或 `-rc.N`。两个 Linux 原生任务分别构建、测试、推送并重新拉取镜像。两项校验都通过后，才合并为同时支持 amd64 和 arm64 的版本标签。本文命令固定使用版本标签，无需依赖 `latest`。

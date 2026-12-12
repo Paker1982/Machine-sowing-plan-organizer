@@ -1,8 +1,18 @@
 # V0.5.1 macOS Apple 芯片版启动与构建
 
-本页命令针对 V0.5.1 源码。新版入口见[界面使用指引](../../docs/user-guide/V0.5.1_界面使用指引.md)。试验设置沿用 V0.5.0，参阅[双点练习](../../docs/user-guide/V0.5.0_试验设计与排布比较.md)和[核验记录](../../docs/release-notes/V0.5.0更新记录_2026-12-12.md)。[本版试用下载](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.5.1-preview.1) · [手册与练习](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.5.1-preview.1/Machine-sow-v0.5.1-Mac-Guide-and-Examples.zip) · [SHA-256 校验文件](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.5.1-preview.1/SHA256SUMS.txt)。V0.4.1 仍是双平台稳定版。
+[V0.5.1 Mac 正式版 ZIP](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.5.1/Machine-sow-v0.5.1-macOS-arm64.zip) · [Mac 版手册与练习](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.5.1/Machine-sow-v0.5.1-Mac-Guide-and-Examples.zip) · [SHA-256 校验清单](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.5.1/SHA256SUMS.txt) · [发布说明](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.5.1)
 
-普通用户可下载 Mac 版 ZIP，解压后打开其中的 `.app`。本构建面向 Apple 芯片（arm64），采用本地临时签名，尚未经过 Apple 公证。Intel Mac 和其他 Mac 系统版本的运行情况需要分别验证。[V0.4.1 发布页](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.4.1) · [V0.4.1 验证记录](../../docs/release-notes/V0.4.1更新记录_2026-12-01.md)
+使用 Apple 芯片 Mac（arm64）时，用 Finder 完整解压 ZIP，打开“机播方案整理软件_V0.5.1_macOS_arm64.app”。此应用采用本地临时签名，未经 Apple 公证，macOS 可能阻止启动。请在启动前核对来源和校验值。下载包仅面向 Apple 芯片 Mac。
+
+在存放下载文件的目录运行下列命令。将输出的 SHA-256 值与校验清单中同名 ZIP 的记录逐位核对。
+
+```bash
+shasum -a 256 Machine-sow-v0.5.1-macOS-arm64.zip
+```
+
+[界面使用指引](../../docs/user-guide/V0.5.1_界面使用指引.md) · [完整图文手册](../../docs/user-guide/V0.5.1_完整图文操作手册.md) · [双点练习](../../docs/user-guide/V0.5.0_试验设计与排布比较.md) · [试验设计核验记录](../../docs/release-notes/V0.5.0更新记录_2026-12-12.md)
+
+以下命令用于从源码启动或重新构建。直接使用解压后的应用无需另装 Python。
 
 ## 建立独立环境
 
@@ -37,4 +47,6 @@ export MACHINE_SOW_PYTHON="$PWD/local/macos-env/bin/python"
 
 当前开发树的构建脚本核对架构、版本、实际源码目录和依赖，生成 `dist/<时间>/机播方案整理软件_V0.5.1_macOS_arm64.app`，校验临时签名，并运行冻结包自检。自检包含矩形九表、排布比较、双点试验与十表回读。通过后，同目录会生成 `Machine-sow-v<版本>-macOS-arm64.zip` 及其 `.sha256` 文件。对外交付前仍需另行解压 ZIP 并复验。每次运行的构建日志和验收输出保存在指定输出目录的 `evidence` 子目录。
 
-V0.3.1 的早期 Mac 适配和 V0.4.0 的四步界面发布资料可分别查阅。[V0.3.1 Mac 适配记录](../../docs/release-notes/V0.3.1_Mac适配_20261008.md) · [V0.4.0 发行页](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.4.0)
+## 旧版入口
+
+[V0.4.1 发布页](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.4.1) · [V0.4.1 验证记录](../../docs/release-notes/V0.4.1更新记录_2026-12-01.md) · [V0.3.1 Mac 适配记录](../../docs/release-notes/V0.3.1_Mac适配_20261008.md) · [V0.4.0 发行页](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.4.0)

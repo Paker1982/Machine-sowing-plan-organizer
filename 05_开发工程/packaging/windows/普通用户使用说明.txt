@@ -31,4 +31,6 @@
 GeoTIFF 有坐标元数据也不能自动保证厘米级精度。真实作业前须用实测距离和控制点复核。
 
 本版未进行数字签名。运行前可核对发布包 SHA256。
-完整操作步骤请阅读 2026年9月26日版图文操作手册。便携包内见“使用说明”；本地项目中见当前软件目录的“使用说明”。不同版本的 _internal 不可混用。
+V0.5.1 完整图文手册与练习请在同一发布页另行下载 Machine-sow-v0.5.1-Mac-Guide-and-Examples.zip。
+手册以 Mac 版为例。Windows 用户请打开本包的 EXE，快捷键请以窗口菜单为准。不同版本的 _internal 不可混用。
+发布页 https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.5.1

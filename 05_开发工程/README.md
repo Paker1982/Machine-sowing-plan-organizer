@@ -1,12 +1,14 @@
 # 田间机播规划软件 V0.5.1 开发工程
 
-本目录保存原生 PySide6 桌面程序、矩形机播 CLI、测试和双平台构建配置。V0.5.1 的[新版界面与练习](docs/user-guide/V0.5.1_界面使用指引.md)配有八张 Mac 实机图，继续使用 V0.5.0 的[试验设计与排布比较](docs/user-guide/V0.5.0_试验设计与排布比较.md)。[软件首页](../README.md)提供 [V0.5.1 Mac 试用版](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.5.1-preview.1)及 V0.4.1 双平台稳定版。矩形机播命令行另有[双架构容器](packaging/container/README.md)。版本变更与验证环境见 [V0.5.1 更新记录](docs/release-notes/V0.5.1更新记录_2026-12-12.md)和[更新目录](docs/release-notes/README.md)。
+本目录包含 PySide6 桌面程序、矩形机播命令行、测试和平台构建配置。直接使用软件请从[软件首页](../README.md)下载 [V0.5.1 正式版](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.5.1)。旧版入口见 [V0.4.1 发布页](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.4.1)。
 
-Mac 版操作与练习见 [完整图文手册](docs/user-guide/V0.5.1_完整图文操作手册.md) · [PDF](docs/user-guide/downloads/v051/Machine-sow-v0.5.1-Mac-Guide.pdf) · [Word](docs/user-guide/downloads/v051/Machine-sow-v0.5.1-Mac-Guide.docx) · [配套练习](docs/user-guide/示例文件/README.md)。
+- [Mac 版完整图文手册](docs/user-guide/V0.5.1_完整图文操作手册.md) · [PDF](docs/user-guide/downloads/v051/Machine-sow-v0.5.1-Mac-Guide.pdf) · [Word](docs/user-guide/downloads/v051/Machine-sow-v0.5.1-Mac-Guide.docx) · [配套练习](docs/user-guide/示例文件/README.md)
+- [新版界面与练习](docs/user-guide/V0.5.1_界面使用指引.md) · [试验设计与排布比较](docs/user-guide/V0.5.0_试验设计与排布比较.md) · [V0.5.1 更新记录](docs/release-notes/V0.5.1更新记录_2026-12-12.md) · [更新目录](docs/release-notes/README.md)
+- [Linux amd64 与 arm64 命令行容器](packaging/container/README.md)使用 `ghcr.io/paker1982/machine-sow:0.5.1`，仅提供矩形机播模块。
 
 ## 当前开发树的验证方法
 
-V0.5.1 沿用 SQLite 工程格式 1。新增的试验来源、缺种预留和方案选择依据保存在工程内，旧版界面无法展示这些新信息。项目保存、加载、导出和试用均建议先在副本上验证。另存工程时请使用新文件名，备份文件（`.backup.sqlite`）通过“从备份另存恢复”打开。
+V0.5.1 沿用 SQLite 工程格式 1。新增的试验来源、缺种预留和方案选择依据保存在工程内，旧版界面无法展示这些新信息。升级前请备份工程与同名附件目录，再用副本验证保存、加载和导出。另存工程时请使用新文件名，备份文件（`.backup.sqlite`）通过“从备份另存恢复”打开。
 
 - 重排、删除分区、撤销和重做保留已知的最大小区编号。旧工程此前已删除且未留记录的编号无法补回。重新导入仍按整区替换，确认框会列出清空数量和部分编号。
 - 有横向附加走道时，小区表的作业块列使用与装种表相同的“块号.列号”文本。无附加走道的小区表保留原有数字值。矩形模式检查报告中的材料序号从 1 开始，不含表头与空行。
@@ -33,7 +35,7 @@ PYTHONPATH=src QT_QPA_PLATFORM=offscreen "$MACHINE_SOW_PYTHON" -B tools/check_te
 .\packaging\windows\build_release.ps1 -SkipInstall
 ```
 
-构建脚本会运行冻结包自检并生成 ZIP 和 SHA256 校验文件。Windows 的构建输出在本目录的 `build` 和 `dist`。历史 JUnit、发布清单和自检记录也保存在 `build`，清理时请保留这些验收资料。
+构建脚本会运行冻结包自检并生成 ZIP 和 SHA-256 校验文件。V0.5.1 Windows 版未做数字签名，在 Windows Server 2025 运行器上验证，尚未在全新 Windows 10/11 用户机上测试。Windows 的构建输出在本目录的 `build` 和 `dist`。历史 JUnit、发布清单和自检记录也保存在 `build`，清理时请保留这些验收资料。
 
 ## macOS 开发与构建
 
@@ -43,6 +45,6 @@ PYTHONPATH=src QT_QPA_PLATFORM=offscreen "$MACHINE_SOW_PYTHON" -B tools/check_te
 
 ## 资料与历史验证
 
-- 在线资料含[图文操作手册与练习](docs/README.md)。手册对应 V0.3.1，四步界面自 V0.4.0 引入。[V0.4.0 发布页](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.4.0)
+- [图文操作手册与练习](docs/README.md)收录了 V0.5.1 的 Mac 版手册与 V0.3.1 的历史 Windows 手册。四步界面自 V0.4.0 引入。[V0.4.0 发布页](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.4.0)
 - V0.3.1 的 Windows 发布验收记录为 319 项，随后 Mac 适配离屏回归为 339 项。原始平台、输入和验证范围见 [Windows 验收记录](docs/release-notes/V0.3.1_修复验收报告.md)和 [Mac 适配记录](docs/release-notes/V0.3.1_Mac适配_20261008.md)。
 - 历史复验脚本 `tools/verify_v031.py` 需要本地基线工程和新的输出目录，`tools/verify_current_release.py` 对应 V0.3.0 包。完整地图、私人样表与各期试运行报告的本地位置见[项目入口](../00_先看这里.md)。

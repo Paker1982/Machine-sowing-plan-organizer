@@ -37,6 +37,8 @@ Get-ChildItem -LiteralPath $ReleaseDir -Filter direct_url.json -Recurse | Remove
 $ArchiveName = "Machine-sow-v${Version}-Windows-x64.zip"
 $ZipPath = Join-Path $DistRoot $ArchiveName
 Compress-Archive -LiteralPath $ReleaseDir -DestinationPath $ZipPath
+& $Python -I -B (Join-Path $RepoRoot "tools/verify_release_archive.py") $ZipPath --runtime $ReleaseDir --report (Join-Path $BuildRoot "archive-check.json")
+if ($LASTEXITCODE -ne 0) { throw "Windows ZIP 与自检目录不一致。" }
 $Hash = (Get-FileHash -LiteralPath $ZipPath -Algorithm SHA256).Hash.ToLowerInvariant()
 $HashPath = "$ZipPath.sha256"
 Set-Content -LiteralPath $HashPath -Value "$Hash  $ArchiveName" -Encoding utf8

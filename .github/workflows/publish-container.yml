@@ -7,7 +7,7 @@ on:
         description: Image tag matching pyproject.toml (e.g. 0.5.1-preview.1)
         required: true
         type: string
-        default: '0.5.1-preview.1'
+        default: '0.5.1'
 
 permissions:
   contents: read
@@ -76,6 +76,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      contents: read
       packages: write
     steps:
       - name: Publish one tag for both architectures
@@ -88,3 +89,6 @@ jobs:
           docker buildx imagetools inspect "$IMAGE:$TAG" --raw | \
             jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64","arm64"]'
           docker buildx imagetools inspect "$IMAGE:$TAG" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$TAG" != *-* && "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" == "v$TAG" ]]; then
+            docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:$TAG"
+          fi
