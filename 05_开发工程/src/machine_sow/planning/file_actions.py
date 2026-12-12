@@ -34,9 +34,19 @@ def _result_directory(directory, revision):
 class FileActionsMixin:
     """Commands that move a project between memory, SQLite files and export folders."""
 
+    def _finish_drawing_first(self):
+        if not (self.canvas.points or self.canvas.edit_key):
+            return False
+        self.tabs.setCurrentWidget(self.canvas)
+        self.error("地图上还有未完成的操作。请先完成绘制或编辑，或按 Esc 取消，再继续。")
+        self.canvas.setFocus()
+        return True
+
     def can_discard(self):
         if self.thread:
             self.error("请先完成或取消当前任务。")
+            return False
+        if self._finish_drawing_first():
             return False
         if not self.dirty and not self.pending:
             return True
@@ -93,6 +103,7 @@ class FileActionsMixin:
         self.store = store
         self.undo_stack.clear()
         self.redo_stack.clear()
+        self.show_workspace()
 
     def open_project(self):
         if not self.can_discard():
@@ -128,6 +139,8 @@ class FileActionsMixin:
                 self.error("底图不可读取，几何及材料仍保留。可重新定位同一底图。\n" + str(exc))
 
     def save(self):
+        if self._finish_drawing_first():
+            return False
         if self.pending and not self.apply_parameters():
             return False
         if not self.store:
@@ -143,6 +156,8 @@ class FileActionsMixin:
             return False
 
     def save_as(self):
+        if self._finish_drawing_first():
+            return False
         if self.pending and not self.apply_parameters():
             return False
         return self._save_copy(self.project, self.store)
@@ -204,6 +219,8 @@ class FileActionsMixin:
                 self.error(exc)
 
     def export_results(self):
+        if self._finish_drawing_first():
+            return False
         if self.thread:
             self.error("请先完成当前任务。")
             return

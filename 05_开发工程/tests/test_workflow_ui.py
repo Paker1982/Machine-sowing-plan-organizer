@@ -156,3 +156,4 @@ def test_repeat_shortcut_keeps_drawn_points(window, qtbot):
     window.canvas.points = [[1, 2], [2, 3]]
     QTest.keyClick(window.windowHandle(), Qt.Key_R)
     assert window.canvas.points == [[1, 2], [2, 3]]
+    window.map_toolbar.cancel_action.trigger()

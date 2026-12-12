@@ -7,8 +7,12 @@ SRC = ROOT / "src"
 a = Analysis(
     [str(SRC / "machine_sow" / "desktop_launcher.py")],
     pathex=[str(SRC)],
-    datas=[*copy_metadata("machine-sow"), *collect_data_files("pyproj"),
-           *collect_data_files("rasterio", includes=["proj_data/**/*", "gdal_data/**/*"])],
+    datas=[
+        *copy_metadata("machine-sow"),
+        (str(SRC / "machine_sow/planning/icons/*.svg"), "machine_sow/planning/icons"),
+        *collect_data_files("pyproj"),
+        *collect_data_files("rasterio", includes=["proj_data/**/*", "gdal_data/**/*"]),
+    ],
     binaries=[],
     hiddenimports=collect_submodules("rasterio") + ["machine_sow.planning.app"],
     hookspath=[], runtime_hooks=[str(Path(SPECPATH) / "native_runtime_hook.py")],

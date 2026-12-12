@@ -57,7 +57,7 @@ def allocation_message(region, allocation):
 
 
 class RegionActionsMixin:
-    PENDING_MESSAGE = "参数已修改，尚未生效。可点“一键排列当前分区”或先“比较排布方案”。切换分区时也会先应用。地图仍是旧参数的结果。"
+    PENDING_MESSAGE = "参数待应用   ·   地图仍为原布局"
 
     def editable_region(self):
         region = self.region()
@@ -125,6 +125,7 @@ class RegionActionsMixin:
         width = self.inputs["row_spacing"].value() * self.inputs["rows_per_plot"].value()
         self.width_label.setText(f"{width:.3f} m")
         self.banner.setText(self.PENDING_MESSAGE)
+        self.show_workspace()
         self.workflow.set_pending(True)
         self.workflow.update_steps(self.project, self.region(), True, self.dirty)
 

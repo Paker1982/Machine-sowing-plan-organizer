@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import sys
 
-from PySide6.QtCore import QEvent, QTimer
+from PySide6.QtCore import QEvent, QTimer, Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSpinBox,
     QSplitter,
+    QStackedWidget,
+    QSizePolicy,
     QTabWidget,
     QVBoxLayout,
     QWidget,
@@ -24,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from .. import __version__
 from .canvas import FieldCanvas, mode_hint
+from .desktop_style import apply_desktop_style
 from .dialogs import LegacyDialog
 from .file_actions import FileActionsMixin
 from .geometry import block_label, preserve_plot_numbers, statistics
@@ -33,8 +36,11 @@ from .map_render import render_map
 from .map_toolbar import MapToolbar
 from .models import Project
 from .panels import RegionPanel, WorkflowPanel
+from .project_bar import ProjectBar
 from .record_table import RecordTable
+from .start_panel import StartPanel
 from .region_actions import RegionActionsMixin
+from .table_panel import TablePanel
 from .tasks import TaskRunnerMixin
 from .trial_report import plot_trial_labels
 
@@ -44,6 +50,7 @@ class MainWindow(TaskRunnerMixin, FileActionsMixin, GeometryActionsMixin, Region
 
     def __init__(self):
         super().__init__()
+        apply_desktop_style(self)
         self.project = Project()
         self.store = None
         self.dirty = False
@@ -56,7 +63,8 @@ class MainWindow(TaskRunnerMixin, FileActionsMixin, GeometryActionsMixin, Region
         self.worker = None
         self.progress = None
         self.setWindowTitle(f"田间机播规划 · V{__version__}")
-        self.resize(1440, 920)
+        screen = self.screen().availableGeometry()
+        self.resize(min(1440, screen.width() - 32), min(920, screen.height() - 52))
         self._selecting_from_map = False
         self._build_ui()
         self.refresh()
@@ -64,14 +72,27 @@ class MainWindow(TaskRunnerMixin, FileActionsMixin, GeometryActionsMixin, Region
     def _build_ui(self):
         self._build_menus()
         central = QWidget()
+        central.setObjectName("workspace")
         root = QVBoxLayout(central)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
         self.setCentralWidget(central)
-        self.banner = QLabel()
-        self.banner.setWordWrap(True)
-        self.banner.setStyleSheet("padding:8px;background:#e2eee8;color:#164f44;")
-        root.addWidget(self.banner)
+        self.project_bar = ProjectBar(self)
+        self.banner = self.project_bar.message
+        root.addWidget(self.project_bar)
+        self.pages = QStackedWidget()
+        root.addWidget(self.pages, 1)
+        self.editor = QWidget()
+        self.editor.setObjectName("stage")
+        editor_layout = QVBoxLayout(self.editor)
+        editor_layout.setContentsMargins(12, 10, 12, 10)
+        editor_layout.setSpacing(10)
+        self.pages.addWidget(self.editor)
         split = QSplitter()
-        root.addWidget(split, 1)
+        self.splitter = split
+        split.setChildrenCollapsible(False)
+        split.setHandleWidth(10)
+        editor_layout.addWidget(split, 1)
         self.tabs = QTabWidget()
         self.canvas = FieldCanvas()
         self.left_panel = RegionPanel(self)
@@ -80,16 +101,22 @@ class MainWindow(TaskRunnerMixin, FileActionsMixin, GeometryActionsMixin, Region
         self.table = RecordTable()
         self.table.setSelectionBehavior(RecordTable.SelectRows)
         self.table.selectionModel().selectionChanged.connect(self.table_selected)
-        self.tabs.addTab(self.table, "小区与材料")
+        self.plot_panel = TablePanel(self, self.table)
+        self.tabs.addTab(self.plot_panel, "小区与材料")
         self.events = RecordTable()
-        self.tabs.addTab(self.events, "装种顺序预览")
+        self.event_panel = TablePanel(self, self.events, events=True)
+        self.tabs.addTab(self.event_panel, "装种顺序预览")
         split.addWidget(self.tabs)
         self.workflow = WorkflowPanel(self)
         self.workflow.setMinimumWidth(300)
         split.addWidget(self.workflow)
-        split.setSizes([200, 880, 330])
+        split.setStretchFactor(1, 1)
+        split.setSizes([215, 830, 344])
         self.map_toolbar = MapToolbar(self)
-        self.addToolBar(self.map_toolbar)
+        editor_layout.insertWidget(0, self.map_toolbar)
+        self.start_panel = StartPanel(self)
+        self.pages.addWidget(self.start_panel)
+        self.canvas.modeChanged.connect(self.show_workspace)
         # Older code and tests address these widgets on the window directly.
         for name in ("regions", "locked", "exclusions"):
             setattr(self, name, getattr(self.left_panel, name))
@@ -109,7 +136,14 @@ class MainWindow(TaskRunnerMixin, FileActionsMixin, GeometryActionsMixin, Region
         self.label_choice = self.map_toolbar.label_choice
         self.label_choice.currentTextChanged.connect(self.change_labels)
         self.summary = QLabel()
-        root.addWidget(self.summary)
+        self.summary.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
+        self.summary.setTextFormat(Qt.PlainText)
+        self.summary.setProperty("role", "hint")
+        self.statusBar().addPermanentWidget(self.summary)
+        self.summary.setContentsMargins(0, 0, 12, 0)
+        self.statusBar().showMessage(mode_hint("pan"))
+        self.summary.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.statusBar().setSizeGripEnabled(False)
         self.canvas.polygonFinished.connect(self.accept_polygon)
         self.canvas.geometryEdited.connect(self.accept_edit)
         self.canvas.pairFinished.connect(self.accept_pair)
@@ -133,6 +167,38 @@ class MainWindow(TaskRunnerMixin, FileActionsMixin, GeometryActionsMixin, Region
             self.findChildren(QDoubleSpinBox) + self.findChildren(QSpinBox) + self.findChildren(QComboBox)
         ):
             control.installEventFilter(self)
+
+    def open_legacy(self):
+        LegacyDialog(self).exec()
+
+    def show_workspace(self, *args):
+        home = not (
+            self.project.boundary
+            or self.project.image
+            or self.project.regions
+            or self.project.exclusions
+            or self.canvas.mode != "pan"
+        )
+        self.pages.setCurrentWidget(self.start_panel if home else self.editor)
+        self.statusBar().setVisible(not home)
+        if home:
+            self.banner.setText(f"离线桌面版   ·   V{__version__}")
+        elif not self.pending:
+            self.banner.setText(self._project_status())
+        self.project_bar.sync(home)
+
+    def _project_status(self):
+        saved = "未保存" if self.dirty else ("已保存" if self.store else "尚未另存")
+        return (
+            f"布局 v{self.project.revision}   ·   {'已冻结' if self.project.published else '草稿'}   ·   {saved}"
+            + ("   ·   待重算" if any(r.stale for r in self.project.regions) else "")
+        )
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.show_workspace()
+        if self.project.boundary or self.project.image:
+            QTimer.singleShot(0, self.canvas.fit_all)
 
     def _build_menus(self):
         file_menu = self.menuBar().addMenu("项目")
@@ -162,11 +228,11 @@ class MainWindow(TaskRunnerMixin, FileActionsMixin, GeometryActionsMixin, Region
         if sys.platform == "darwin":
             # Native macOS menu bars expose menus, not standalone top-level commands.
             self.tools_menu.addSeparator()
-            self.tools_menu.addAction("原机播模块", lambda: LegacyDialog(self).exec())
+            self.tools_menu.addAction("原机播模块", self.open_legacy)
             self.help_menu = self.menuBar().addMenu("帮助")
             self.help_menu.addAction("操作说明", self.help)
         else:
-            self.menuBar().addAction("原机播模块", lambda: LegacyDialog(self).exec())
+            self.menuBar().addAction("原机播模块", self.open_legacy)
             self.menuBar().addAction("操作说明", self.help)
 
     def eventFilter(self, watched, event):
@@ -198,26 +264,20 @@ class MainWindow(TaskRunnerMixin, FileActionsMixin, GeometryActionsMixin, Region
         finally:
             self.loading = False
         if fit:
+            self.tabs.setCurrentIndex(0)
             self.canvas.fit_all()
+            if self.isVisible():
+                QTimer.singleShot(0, self.canvas.fit_all)
 
     def _refresh_controls(self):
         current = self.selected_uid
-        self.regions.clear()
-        for r in self.project.regions:
-            self.regions.addItem(
-                f"{r.name} · {len(r.plots)} 区"
-                + (" 🔒" if r.locked else "")
-                + (" *待重算" if r.stale else "")
-            )
+        self.left_panel.populate(self.project)
         index = next(
             (i for i, r in enumerate(self.project.regions) if r.uid == current),
             0 if self.project.regions else -1,
         )
         self.regions.setCurrentRow(index)
         self.selected_uid = self.project.regions[index].uid if index >= 0 else None
-        self.exclusions.clear()
-        for i, e in enumerate(self.project.exclusions):
-            self.exclusions.addItem(f"{i + 1}. {e['kind']}")
         # Redrawing the same region must not discard a pending form edit.
         if not self.pending or current != self.selected_uid or self.selected_uid is None:
             self.populate_parameters()
@@ -243,6 +303,7 @@ class MainWindow(TaskRunnerMixin, FileActionsMixin, GeometryActionsMixin, Region
                     "空间行": p.grid_row,
                     "空间列": p.grid_col,
                     "小区ID": p.uid,
+                    "材料ID": (p.material or {}).get("material_id", ""),
                 }
                 for r in self.project.regions
                 for p in r.plots
@@ -252,6 +313,14 @@ class MainWindow(TaskRunnerMixin, FileActionsMixin, GeometryActionsMixin, Region
                 # Row positions can now refer to other plots, or another project.
                 self.table.selectionModel().clear()
             self.table.replace(records)
+            for record in records:
+                if record.get("安排状态") == "缺种预留":
+                    uid = record["小区ID"]
+                    plot = self.canvas.plot_items[uid]
+                    tip = f"{record['分区']} / 小区 {record['小区编号']}\n缺种预留 · 计划材料 {record['计划材料']}"
+                    plot.setToolTip(tip)
+                    if uid in self.canvas.label_items:
+                        self.canvas.label_items[uid].setToolTip(tip)
         self.events.replace([], keep_headers=True)
 
     def _refresh_status(self):
@@ -260,25 +329,29 @@ class MainWindow(TaskRunnerMixin, FileActionsMixin, GeometryActionsMixin, Region
             f"{region.name}：占地 {row['占地面积_m2']:.1f} m²，未利用 {row['未利用面积_m2']:.1f} m²"
             for region, row in zip(self.project.regions, stats["regions"])
         )
+        planted = sum(row["占地面积_m2"] for row in stats["regions"])
+        remaining = sum(row["未利用面积_m2"] for row in stats["regions"])
         self.summary.setText(
-            f"合计 {stats['plots']} 个小区 / {stats['rows']} 条种植行；未安排材料 {len(self.project.unassigned)} 条。 "
-            + areas
+            f"{stats['rows']:,} 条种植行    ·    占地 {planted:,.1f} m²    ·    未利用 {remaining:,.1f} m²"
+            if stats["regions"]
+            else ""
         )
-        self.banner.setText(
-            f"{self.project.name} · 布局 v{self.project.revision} · {'已冻结' if self.project.published else '草稿'} · {'未保存' if self.dirty else '已保存/新建'}"
-            + (" · 有分区待重算" if any(r.stale for r in self.project.regions) else "")
-        )
+        self.summary.setToolTip(areas.replace(" | ", "\n"))
+        self.show_workspace()
         self.coordinate_label.setText(
             self.project.coordinate_source
             + "\n"
             + (crs_label(self.project.crs) if self.project.scale_ready else "未标定图片坐标")
             + ("\n尚未标定，不能计算米制容量" if not self.project.scale_ready else "")
         )
-        self.setWindowTitle(f"{'* ' if self.dirty else ''}{self.project.name} — 田间机播规划 V{__version__}")
+        self.setWindowTitle(
+            f"{'* ' if self.dirty else ''}{self.project.name} — 田间机播规划 V{__version__}"
+        )
         self.workflow.update_steps(self.project, self.region(), self.pending, self.dirty)
         self.workflow.set_pending(self.pending)
         if self.pending:
             self.banner.setText(self.PENDING_MESSAGE)
+            self.banner.setToolTip(self.PENDING_MESSAGE)
 
     def coordinate_details(self):
         dialog = QDialog(self)
@@ -309,7 +382,6 @@ class MainWindow(TaskRunnerMixin, FileActionsMixin, GeometryActionsMixin, Region
     def change_labels(self, value):
         self.canvas.label_mode = value
         if not self.loading:
-            self.canvas.reset_interaction()
             self.canvas.update_labels(self.project)
 
     def map_selected(self, uid):
@@ -360,14 +432,12 @@ class MainWindow(TaskRunnerMixin, FileActionsMixin, GeometryActionsMixin, Region
         QMessageBox.information(
             self,
             "操作说明",
-            "1. 新建项目，载入底图并标定，或直接建立米制矩形田块。\n"
-            "2. 逐点画田界，再画 A/B 分区；右键或 Enter 完成，退格退一点，Esc 取消。\n"
-            "3. 选择分区，在右侧②填写行长、行距、几行区、走道和机具实际行距；可在②“比较排布方案”预览后选择，或直接点“一键排列当前分区”。\n"
-            "4. 分区锁定后不受其他分区重算影响。编辑节点后右键应用。\n"
-            "5. 在③导入材料，或用“田间试验设计”按地点设置重复、对照和缺种预留。请先核对预览。\n"
-            "6. 预览装种顺序，保存工程，再导出定稿。需保留工程及同目录附件。\n"
-            "右侧四个步骤的 ✓ / ● / ○ 表示已完成、当前该做、未开始。地图快捷键（先点一下地图）：V 平移、B 画田界、R 画分区、E 编辑分区、M 测距、F 适应全图。\n\n"
-            "方向约定：角度 0° 的种植行沿 +X；90° 沿 +Y。旧机播的局部网格上→下对应种植方向，左→右对应横向。\n"
+            "1. 首页点“快速建田”，填入尺寸和行距。也可点“载入底图”，先标定普通图片再画田界。初次使用可直接打开双点示例。\n\n"
+            "2. 在左侧选分区，右侧展开“分区参数”。走道、退让、起点与模板在下方折叠栏中。核对机具行距后，点“比较排布方案”或“一键排列当前分区”。\n\n"
+            "3. 展开“材料”。已有顺序可直接导入，需设置多点、重复、对照或缺种时选择“田间试验设计”。在表内搜材料或输入 #12，双击有编号的记录定位地图。\n\n"
+            "4. 从“检查与导出”预览装种顺序。保存工程，核对结果后导出定稿。请将工程和同目录附件一起保留。\n\n"
+            "地图操作   左键加点，右键或 Enter 完成，退格撤回一点，Esc 取消。点击地图后可用 V 平移、B 画田界、R 画分区、E 编辑分区、M 测距、F 适应全图。\n"
+            "方向   0° 沿 +X，90° 沿 +Y。原机播模块中，上下为种植方向，左右为横向。\n"
             "普通图片标尺与控制点拟合不代表测绘精度。本版不生成导航指令。",
         )
 

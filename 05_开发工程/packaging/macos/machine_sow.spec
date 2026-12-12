@@ -15,6 +15,7 @@ a = Analysis(
     binaries=[],
     datas=[
         *copy_metadata("machine-sow"),
+        (str(SRC / "machine_sow/planning/icons/*.svg"), "machine_sow/planning/icons"),
         *collect_data_files("pyproj"),
         *collect_data_files("rasterio", includes=["proj_data/**/*", "gdal_data/**/*"]),
     ],

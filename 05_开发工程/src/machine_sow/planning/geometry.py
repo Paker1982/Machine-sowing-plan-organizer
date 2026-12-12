@@ -18,6 +18,7 @@ class Cancelled(Exception):
 
 
 CONTAINMENT_TOLERANCE_M = 1e-7
+MAX_CANDIDATES = 1_000_000
 
 
 def polygon(points: list) -> str:
@@ -103,7 +104,7 @@ def generate_layout(
     xmin, ymin, xmax, ymax = local.bounds
     i0, i1 = math.floor((xmin - x0) / dx), math.ceil((xmax - x0) / dx)
     j0, j1 = math.floor((ymin - y0) / dy), math.ceil((ymax - y0) / dy)
-    if (i1 - i0 + 1) * (j1 - j0 + 1) > 1_000_000:
+    if (i1 - i0 + 1) * (j1 - j0 + 1) > MAX_CANDIDATES:
         raise ValueError("候选位置超过 100 万，请检查尺度和尺寸或缩小分区。")
     previous_by_wkt = {p.geometry: p for p in region.plots}
     previous_by_cell = {(p.grid_row, p.grid_col): p for p in region.plots}

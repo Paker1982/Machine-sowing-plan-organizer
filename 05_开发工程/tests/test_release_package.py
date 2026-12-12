@@ -48,7 +48,7 @@ def test_pyproject_is_the_single_version_and_dependency_configuration():
         config = tomllib.load(handle)
 
     project = config["project"]
-    assert project["version"] == "0.5.0"
+    assert project["version"] == "0.5.1"
     assert project["requires-python"] == ">=3.11"
     assert project["dependencies"] == [
         "pandas==2.3.2",

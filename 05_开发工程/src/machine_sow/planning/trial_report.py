@@ -23,6 +23,7 @@ def plot_trial_labels(project: Project) -> tuple[dict, dict]:
         trial = record["material"]["trial"]
         row = _labels(trial)
         row["计划材料"] = record["material"]["name"]
+        row["计划材料编号"] = record["material"].get("material_id", "")
         labels[record["plot"].uid] = row
     # RecordTable derives its columns from row one, even in mixed projects.
     empty = dict.fromkeys(next(iter(labels.values()), ()), "")

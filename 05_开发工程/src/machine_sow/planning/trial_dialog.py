@@ -5,7 +5,8 @@ from __future__ import annotations
 import secrets
 from pathlib import Path
 
-from PySide6.QtCore import QAbstractTableModel, Qt, Signal
+from PySide6.QtCore import QAbstractTableModel, QSignalBlocker, Qt, Signal
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -16,7 +17,9 @@ from PySide6.QtWidgets import (
     QLabel,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QSpinBox,
+    QStyledItemDelegate,
     QTableView,
     QTableWidget,
     QTableWidgetItem,
@@ -29,6 +32,24 @@ from .materials import read_source
 from .record_table import RecordTable
 from .store import checksum
 from .trial_design import iter_trial_records, preview_trial_design
+
+
+class _TrialCells(QStyledItemDelegate):
+    """Keep status text legible even when the view highlights a selected row."""
+
+    def initStyleOption(self, option, index):
+        super().initStyleOption(option, index)
+        if index.column() < 3:
+            return
+        column = index.model().headerData(index.column(), Qt.Horizontal)
+        fixed = (column == "类型" and option.text == "固定对照") or (
+            column == "固定位置" and option.text.startswith("对照 · ")
+        )
+        missing = option.text == "缺种预留" and column.endswith(("缺种", "状态"))
+        if fixed or missing:
+            option.backgroundBrush = QColor("#fff0d9" if missing else "#e5f3ed")
+            option.palette.setColor(QPalette.Text, QColor("#894710" if missing else "#106b58"))
+            option.font.setBold(True)
 
 
 class _Treatments(QAbstractTableModel):
@@ -61,7 +82,7 @@ class _Treatments(QAbstractTableModel):
         if role == Qt.DisplayRole and orientation == Qt.Horizontal:
             if section < 4:
                 return ["原表行", "材料 ID", "材料名称", "固定位置"][section]
-            return self.sites[section - 4][1] + "缺种"
+            return self.sites[section - 4][1] + " · 缺种"
         return None
 
     def flags(self, index):
@@ -77,13 +98,27 @@ class _Treatments(QAbstractTableModel):
             return None
         row = self.records[index.row()]
         column = index.column()
-        if column < 3 and role == Qt.DisplayRole:
+        if column < 3 and role in (Qt.DisplayRole, Qt.ToolTipRole):
             return row[column]
-        if column == 3 and role in (Qt.DisplayRole, Qt.EditRole):
-            return self.controls.get(row[0], "")
-        if column >= 4 and role == Qt.CheckStateRole:
-            missing = self.missing.get(self.sites[column - 4][0], ())
-            return Qt.Checked if row[0] in missing else Qt.Unchecked
+        if column == 3:
+            fixed = self.controls.get(row[0], "")
+            if role == Qt.EditRole:
+                return fixed
+            if role == Qt.DisplayRole:
+                return f"对照 · {fixed}" if fixed else "随机"
+            if role == Qt.ToolTipRole:
+                return "双击输入每个重复内的固定位置，清空后恢复随机排列。"
+            if not fixed and role == Qt.ForegroundRole:
+                return QColor("#586e66")
+        if column >= 4:
+            site, name = self.sites[column - 4]
+            missing = row[0] in self.missing.get(site, ())
+            if role == Qt.CheckStateRole:
+                return Qt.Checked if missing else Qt.Unchecked
+            if role == Qt.DisplayRole and missing:
+                return "缺种预留"
+            if role == Qt.ToolTipRole:
+                return f"勾选后，{name} 的各重复留空，其他地点不变。"
         return None
 
     def setData(self, index, value, role=Qt.EditRole):
@@ -110,11 +145,37 @@ class _Treatments(QAbstractTableModel):
         return True
 
 
-def _label(text):
+def _label(text, role="hint"):
     label = QLabel(text)
     label.setTextFormat(Qt.PlainText)
     label.setWordWrap(True)
+    label.setProperty("role", role)
     return label
+
+
+def _section(layout, title):
+    panel = QWidget()
+    panel.setObjectName("trialSection")
+    layout.addWidget(panel)
+    body = QVBoxLayout(panel)
+    body.setContentsMargins(12, 8, 12, 10)
+    body.setSpacing(6)
+    heading = QHBoxLayout()
+    heading.addWidget(_label(title, "heading"))
+    body.addLayout(heading)
+    return body, heading
+
+
+def _prepare_table(view):
+    view.verticalHeader().hide()
+    view.verticalHeader().setDefaultSectionSize(31)
+    view.horizontalHeader().setMinimumHeight(30)
+    view.horizontalHeader().setMinimumSectionSize(52)
+    view.setAlternatingRowColors(True)
+    view.setShowGrid(False)
+    view.setHorizontalScrollMode(QTableView.ScrollPerPixel)
+    if not isinstance(view, QTableWidget):
+        view.setItemDelegate(_TrialCells(view))
 
 
 class TrialDesignDialog(QDialog):
@@ -125,21 +186,56 @@ class TrialDesignDialog(QDialog):
         self.source = None
         self.plan = None
         self.setWindowTitle("田间试验设计")
-        self.resize(1000, 730)
+        screen = window.screen().availableGeometry()
+        self.resize(min(1080, screen.width() - 36), min(730, screen.height() - 52))
+        self.setStyleSheet("""
+            TrialDesignDialog { background: #f4f7f6; }
+            QWidget#trialSection { background: white; border: 1px solid #d6e2dd; border-radius: 8px; }
+            QLabel#trialStep { color: #106b58; background: #e5f3ed; font-weight: 600;
+                               border-radius: 6px; padding: 4px 10px; }
+            QLabel#trialEmpty { color: #47645b; background: #f4f7f6; border-radius: 6px;
+                                font-size: 14px; padding: 8px; }
+            QTableView { alternate-background-color: #f7faf9; }
+            QTableView::item { padding: 2px 6px; }
+        """)
         layout = QVBoxLayout(self)
-        layout.setSpacing(10)
-        title = _label("每个地点独立随机排列，同一清单、地点名、种子与设置可复现。")
-        title.setStyleSheet("font-weight:600;color:#175b48;")
-        layout.addWidget(title)
+        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setSpacing(9)
+        self._build_settings(layout)
+        self._build_sites(layout)
+        self._build_tables(layout)
+        self._build_actions(layout)
+        self.model.changed.connect(self._invalidate)
+        self.sites.itemChanged.connect(self._update_rows)
+        self.name.currentIndexChanged.connect(self._update_rows)
+        self.identity.currentIndexChanged.connect(self._update_rows)
+        self.seed.valueChanged.connect(self._invalidate)
+        self.replicates.valueChanged.connect(self._invalidate)
+        self._update_rows()
+
+    def _build_settings(self, layout):
+        body, heading = _section(layout, "材料与重复")
+        heading.addSpacing(8)
+        heading.addWidget(_label("各地点独立随机。清单、地点名、种子和设置相同，排列可复现。"), 1)
+        self.step = QLabel()
+        self.step.setObjectName("trialStep")
+        heading.addWidget(self.step)
         file_bar = QHBoxLayout()
-        layout.addLayout(file_bar)
+        body.addLayout(file_bar)
         choose = QPushButton("选择材料表")
+        choose.setProperty("role", "accent")
         choose.clicked.connect(self._choose)
         file_bar.addWidget(choose)
-        self.filename = _label("选择 Excel 工作表或 UTF-8 CSV，每种材料一行。")
+        self.filename = _label("支持 Excel（.xlsx）或 UTF-8 CSV，每种材料一行。")
+        self.filename.setWordWrap(False)
+        self.filename.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         file_bar.addWidget(self.filename, 1)
         self.name = QComboBox()
         self.identity = QComboBox()
+        for combo in (self.name, self.identity):
+            combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            combo.setMinimumContentsLength(4)
+            combo.setPlaceholderText("待载入")
         self.replicates = QSpinBox()
         self.replicates.setRange(1, 1_000_000)
         self.replicates.setValue(2)
@@ -147,93 +243,101 @@ class TrialDesignDialog(QDialog):
         self.seed.setRange(0, 2_147_483_647)
         self.seed.setValue(2026)
         settings = QHBoxLayout()
-        layout.addLayout(settings)
-        for label, control in [
-            ("材料名称", self.name),
-            ("材料 ID", self.identity),
-            ("重复数", self.replicates),
-            ("随机种子", self.seed),
+        settings.setSpacing(5)
+        body.addLayout(settings)
+        for label, control, stretch in [
+            ("材料名称", self.name, 3),
+            ("材料 ID", self.identity, 3),
+            ("重复数", self.replicates, 1),
+            ("随机种子", self.seed, 2),
         ]:
             settings.addWidget(QLabel(label))
-            settings.addWidget(control, 1)
+            settings.addWidget(control, stretch)
+            control.setAccessibleName(label)
         randomize = QPushButton("换种子")
         randomize.clicked.connect(lambda: self.seed.setValue(secrets.randbelow(2_147_483_648)))
         settings.addWidget(randomize)
 
-        layout.addWidget(
-            _label("勾选试验分区，双击地点名可修改。每个地点按小区编号升序连续划分重复，请核对区组是否连片。")
+    def _build_sites(self, layout):
+        body, heading = _section(layout, "试验地点")
+        heading.addSpacing(8)
+        heading.addWidget(
+            _label("勾选分区，双击修改地点名。按小区编号升序划分重复，请核对区组是否连片。"), 1
         )
         self.sites = QTableWidget(len(self.original.regions), 4)
         self.sites.setHorizontalHeaderLabels(["选用分区", "地点名", "小区容量", "分区状态"])
+        _prepare_table(self.sites)
         self.sites.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        self.sites.verticalHeader().hide()
-        self.sites.setMaximumHeight(min(148, 40 + len(self.original.regions) * 32))
-        self.sites.setMinimumHeight(95)
+        body.addWidget(self.sites)
+        self.sites.ensurePolished()
+        heading_height = max(30, self.sites.horizontalHeader().sizeHint().height())
+        row_height = self.sites.verticalHeader().defaultSectionSize()
+        self.sites.setFixedHeight(heading_height + 4 + min(3, self.sites.rowCount()) * row_height)
         self._site_rows = {}
         for i, region in enumerate(self.original.regions):
             self._site_rows[region.uid] = i
             ready = not (region.locked or region.stale or not region.plots)
-            status = "已锁定" if region.locked else ("可用" if ready else "需排列")
-            for j, text in enumerate([region.name, region.name, str(len(region.plots)), status]):
+            for j, text in enumerate([region.name, region.name, str(len(region.plots)), ""]):
                 item = QTableWidgetItem(text)
                 if j != 1:
                     item.setFlags(item.flags() & ~Qt.ItemIsEditable)
                 if j == 0:
                     item.setCheckState(
-                        Qt.Checked if ready and region.uid == window.selected_uid else Qt.Unchecked
+                        Qt.Checked if ready and region.uid == self.window.selected_uid else Qt.Unchecked
                     )
                 if not ready:
                     item.setFlags(Qt.NoItemFlags)
                 self.sites.setItem(i, j, item)
-        layout.addWidget(self.sites)
+
+    def _build_tables(self, layout):
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs, 1)
         inputs = QWidget(self)
         content = QVBoxLayout(inputs)
-        content.addWidget(
-            _label(
-                "双击“固定位置”填写每个重复内的对照位置，从 1 开始。留空的材料随机排列。"
-                "勾选某地点缺种后，该点各重复原位留空，其他材料和地点顺序不变。"
-            )
+        content.setContentsMargins(10, 6, 10, 8)
+        self.instructions = _label(
+            "双击“固定位置”填写每个重复内的对照位置（从 1 开始），留空随机。勾选缺种后，仅该地点各重复原位留空。"
         )
+        content.addWidget(self.instructions)
+        self.empty = _label("选择材料表后，在这里核对材料、设置固定对照和各地点缺种。")
+        self.empty.setObjectName("trialEmpty")
+        self.empty.setAlignment(Qt.AlignCenter)
+        content.addWidget(self.empty, 1)
         self.model = _Treatments(self)
         self.materials = QTableView()
         self.materials.setModel(self.model)
-        self.materials.verticalHeader().hide()
-        self.materials.setAlternatingRowColors(True)
-        self.materials.horizontalHeader().setMinimumSectionSize(92)
-        self.materials.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        _prepare_table(self.materials)
         content.addWidget(self.materials)
         self.tabs.addTab(inputs, "固定对照与缺种")
         self.table = RecordTable()
-        self.table.setAlternatingRowColors(True)
-        self.table.verticalHeader().hide()
+        _prepare_table(self.table)
+        self.table.setSelectionBehavior(QTableView.SelectRows)
+        self.table.horizontalHeader().setStretchLastSection(True)
         self.tabs.addTab(self.table, "试验排列预览")
-        self.status = _label("请选择材料表并核对分区。")
-        self.status.setStyleSheet("background:#e7f2ec;color:#184f3a;padding:8px;")
+
+    def _build_actions(self, layout):
+        self.status = _label("")
         layout.addWidget(self.status)
         buttons = QHBoxLayout()
         layout.addLayout(buttons)
-        buttons.addStretch()
+        buttons.addWidget(_label("预览不改工程。应用后将替换所选分区的材料，可一次撤销。"), 1)
         cancel = QPushButton("取消")
         cancel.clicked.connect(self.reject)
         self.preview_button = QPushButton("生成预览")
+        self.preview_button.setProperty("role", "accent")
         self.preview_button.clicked.connect(self.preview)
         self.apply_button = QPushButton("应用设计")
-        self.apply_button.setStyleSheet(
-            "QPushButton:enabled{background:#287a5c;color:white;padding:7px 18px;border-radius:5px;}"
-        )
+        self.apply_button.setProperty("role", "primary")
         self.apply_button.clicked.connect(self.apply)
         for button in (cancel, self.preview_button, self.apply_button):
             button.setAutoDefault(False)
+            button.setMinimumWidth(96)
             buttons.addWidget(button)
-        self.apply_button.setEnabled(False)
-        self.model.changed.connect(self._invalidate)
-        self.sites.itemChanged.connect(self._update_rows)
-        self.name.currentIndexChanged.connect(self._update_rows)
-        self.identity.currentIndexChanged.connect(self._update_rows)
-        self.seed.valueChanged.connect(self._invalidate)
-        self.replicates.valueChanged.connect(self._invalidate)
+
+    def _message(self, text, warning=False):
+        bg, fg = ("#fff0d9", "#7c410d") if warning else ("#e5f3ed", "#173b34")
+        self.status.setStyleSheet(f"background:{bg}; color:{fg}; padding:8px 10px; border-radius:6px;")
+        self.status.setText(text)
 
     def _selected(self):
         return {
@@ -245,21 +349,76 @@ class TrialDesignDialog(QDialog):
     def _id_column(self):
         return self.identity.currentText() if self.identity.currentIndex() > 0 else ""
 
+    def _capacity(self, sites, required):
+        """Show potential shortages before preview, without triggering another edit."""
+        short = []
+        with QSignalBlocker(self.sites):
+            for i, region in enumerate(self.original.regions):
+                item = self.sites.item(i, 3)
+                remaining = len(region.plots) - required
+                color = "#526961"
+                if region.locked:
+                    state = "已锁定"
+                elif region.stale or not region.plots:
+                    state = "需排列"
+                elif not required:
+                    state = "可用"
+                elif remaining < 0:
+                    state, color = f"不足 {-remaining} 区", "#894710"
+                    if region.uid in sites:
+                        short.append(sites[region.uid])
+                else:
+                    state, color = f"可用 · 余 {remaining} 区", "#106b58"
+                item.setText(state)
+                item.setForeground(QColor(color))
+        return short
+
     def _invalidate(self):
         self.plan = None
         self.apply_button.setEnabled(False)
         self.table.replace([])
         self.tabs.setCurrentIndex(0)
-        if self.source:
-            n = len(self.source["rows"])
-            self.status.setText(
-                f"每地点需 {n} 份材料 × {self.replicates.value()} 重复，共 {n * self.replicates.value()} 个小区。"
-                "更改设置后请重新生成预览。"
-            )
+        self.tabs.setTabEnabled(1, False)
+        sites = self._selected()
+        n = len(self.model.records)
+        required = n * self.replicates.value()
+        short = self._capacity(sites, required)
+        self.preview_button.setEnabled(bool(n and sites))
+        if not n:
+            self.step.setText("1 / 3   选择材料")
+            self._message("请先选择材料表。材料名称有重复时，请指定唯一的材料 ID 列。")
+        elif not sites:
+            self.step.setText("2 / 3   选择地点")
+            self._message("请勾选至少一个可用分区。", True)
+        else:
+            self.step.setText("2 / 3   核对设置")
+            text = f"已选 {len(sites)} 个地点  ·  每点 {n} 份材料 × {self.replicates.value()} 重复，需 {required} 个小区。"
+            if short:
+                self._message(text + f" {short[0]} 容量不足，缺种也保留位置。", True)
+            else:
+                missing = sum(len(self.model.missing.get(uid, ())) for uid in sites)
+                self._message(
+                    text + f" 固定对照 {len(self.model.controls)} 份，"
+                    f"缺种预留 {missing * self.replicates.value()} 区。请生成预览。"
+                )
 
     def _update_rows(self):
         rows = self.source["rows"] if self.source else []
         self.model.reset_rows(rows, self.name.currentText(), self._id_column(), self._selected())
+        self.name.setEnabled(bool(rows))
+        self.identity.setEnabled(bool(rows))
+        self.instructions.setVisible(bool(rows))
+        self.empty.setVisible(not rows)
+        self.materials.setVisible(bool(rows))
+        header = self.materials.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.Interactive)
+        for column, width in enumerate((80, 130, 155, 130)):
+            self.materials.setColumnWidth(column, width)
+        header.setSectionResizeMode(2, QHeaderView.Stretch)
+        header.setMinimumSectionSize(80)
+        for index, (_, site) in enumerate(self.model.sites, 4):
+            width = header.fontMetrics().horizontalAdvance(site + " · 缺种") + 28
+            self.materials.setColumnWidth(index, max(134, min(250, width)))
         self._invalidate()
 
     def set_site(self, region_uid, site, selected=True):
@@ -293,13 +452,15 @@ class TrialDesignDialog(QDialog):
                 finally:
                     wb.close()
                 if len(names) > 1:
-                    sheet, ok = QInputDialog.getItem(self, "选择工作表", "材料工作表", names, editable=False)
+                    sheet, ok = QInputDialog.getItem(
+                        self, "选择工作表", "材料工作表", names, editable=False
+                    )
                     if not ok:
                         return
             self.load_source(path, sheet)
         except Exception as exc:  # noqa: BLE001 - show third-party workbook parse failures in the dialog
             self._invalidate()
-            self.status.setText(f"未载入新材料表。{exc}")
+            self._message(f"未载入新材料表。{exc}", True)
 
     def load_source(self, path, sheet=None):
         columns, rows, self.source = read_source(path, sheet)
@@ -314,13 +475,14 @@ class TrialDesignDialog(QDialog):
             control.addItems(choices)
             control.setCurrentText(next((name for name in defaults if name in columns), choices[0]))
             control.blockSignals(False)
+        self.filename.setToolTip(str(path))
         self.filename.setText(f"{Path(path).name}  ·  {self.source['sheet']}  ·  {len(rows)} 份材料")
         self._update_rows()
 
     def preview(self):
         self._invalidate()
         if not self.source:
-            self.status.setText("请先选择材料表。")
+            self._message("请先选择材料表。", True)
             return False
         sites = self._selected()
         try:
@@ -341,7 +503,7 @@ class TrialDesignDialog(QDialog):
                 missing_by_site={key: self.model.missing.get(key, set()) for key in sites},
             )
         except ValueError as exc:
-            self.status.setText(str(exc))
+            self._message(str(exc), True)
             return False
         records = []
         for item in iter_trial_records(self.plan.project):
@@ -364,12 +526,14 @@ class TrialDesignDialog(QDialog):
                 }
             )
         self.table.replace(records)
-        widths = (96, 84, 86, 64, 98, 100, 145, 96, 96, 76)
+        widths = (90, 88, 86, 62, 100, 100, 158, 94, 94, 76)
         for column, width in enumerate(widths):
             self.table.setColumnWidth(column, width)
+        self.tabs.setTabEnabled(1, True)
         self.tabs.setCurrentIndex(1)
+        self.step.setText("3 / 3   确认预览")
         self.apply_button.setEnabled(True)
-        self.status.setText(self._summary())
+        self._message(self._summary())
         return True
 
     def _summary(self):
@@ -408,7 +572,7 @@ class TrialDesignDialog(QDialog):
                 raise ValueError("材料表已改变，请重新选择材料表。")
         except (ValueError, OSError) as exc:
             self._invalidate()
-            self.status.setText(str(exc))
+            self._message(str(exc), True)
             return False
         window.checkpoint()
         window.project = self.plan.project

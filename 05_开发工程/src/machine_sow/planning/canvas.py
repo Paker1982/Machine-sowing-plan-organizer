@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+import math
+
 from PySide6.QtCore import QPointF, QRectF, QSignalBlocker, Qt, Signal
 from PySide6.QtGui import (
     QBrush,
     QColor,
+    QFont,
+    QFontMetricsF,
     QImage,
     QPainter,
     QPainterPath,
@@ -12,10 +16,18 @@ from PySide6.QtGui import (
     QPolygonF,
     QTransform,
 )
-from PySide6.QtWidgets import QGraphicsItem, QGraphicsScene, QGraphicsView, QLabel
+from PySide6.QtWidgets import (
+    QGraphicsItem,
+    QGraphicsScene,
+    QGraphicsSimpleTextItem,
+    QGraphicsView,
+    QLabel,
+    QWidget,
+)
 from shapely import from_wkt
 
 from .geometry import block_label
+from .platform_ui import ui_font
 
 COLORS = ["#237f91", "#bd7334", "#6c62aa", "#518148", "#b64b6a", "#526dab"]
 
@@ -53,6 +65,153 @@ def pen(color, width=1.5):
     return p
 
 
+class _PlotLabel(QGraphicsSimpleTextItem):
+    """A fixed-pixel label anchored at the plot centre, even with a flipped Y axis."""
+
+    def __init__(self, text, center, font, metrics, needs_backing):
+        super().__init__()
+        self._full_text = text
+        self._metrics = metrics
+        self._backing = needs_backing
+        self._limit = 0
+        self._abbreviate = False
+        self.display_text = ""
+        self.setFont(font)
+        self.setBrush(QColor("#102e2b"))
+        self.setFlag(QGraphicsItem.ItemIgnoresTransformations)
+        self.setAcceptedMouseButtons(Qt.NoButton)
+        self.setPos(center)
+        self.setZValue(4)
+        self.hide()
+
+    def text(self):
+        return self._full_text
+
+    def setText(self, text, *, abbreviate=False):
+        self._full_text = text
+        self._abbreviate = abbreviate
+        self._render_text()
+
+    def fit(self, limit, abbreviate, font, metrics):
+        if self._metrics is not metrics:
+            self.setFont(font)
+            self._metrics = metrics
+            if self.isVisible():
+                self._centre()
+        self._limit = limit
+        self._abbreviate = abbreviate
+        self._render_text()
+
+    def _render_text(self):
+        value = ""
+        if self._limit > 0:
+            text = " ".join(self._full_text.splitlines())
+            if self._metrics.horizontalAdvance(text) <= self._limit:
+                value = text
+            elif self._abbreviate:
+                short = self._metrics.elidedText(text, Qt.ElideRight, self._limit)
+                if short and short not in ("…", "..."):
+                    value = short
+        if self.display_text == value:
+            return
+        self.display_text = value
+        if value:
+            super().setText(value)
+            self._centre()
+        self.setVisible(bool(value))
+
+    def _centre(self):
+        center = self.boundingRect().center()
+        self.setTransform(QTransform.fromTranslate(-center.x(), -center.y()))
+
+    def paint(self, painter, option, widget=None):
+        if self._backing:
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 219))
+            painter.drawRoundedRect(self.boundingRect(), 3, 3)
+        super().paint(painter, option, widget)
+
+
+def _footprint(polygon):
+    # Real stored corners matter for stale plots after parameter edits. Group
+    # matching dimensions to compute the fit once per region-sized grid.
+    first = polygon[1] - polygon[0]
+    second = polygon[2] - polygon[1]
+    length = math.hypot(first.x(), first.y())
+    width = math.hypot(second.x(), second.y())
+    if not length or not width:
+        return 0, 0, 0, 0
+    return (
+        round(length, 7),
+        round(width, 7),
+        round(abs(first.x()) / length, 8),
+        round(abs(first.y()) / length, 8),
+    )
+
+
+def _text_limit(footprint, scale, height):
+    # Both projections of the horizontal label rectangle must fit into the
+    # rotated plot. An axis-aligned bounding box would allow two labels to overlap.
+    length, width, cosine, sine = footprint
+    if not length or not width:
+        return 0
+    space_x = length * scale - height * sine - 2
+    space_y = width * scale - height * cosine - 2
+    if min(space_x, space_y) < 0:
+        return 0
+    return int(min(space_x / cosine if cosine else math.inf, space_y / sine if sine else math.inf))
+
+
+class _ScaleBar(QWidget):
+    """Screen-space overlay. Panning must not scroll it with the scene."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self._font = ui_font()
+        self._font.setPixelSize(11)
+        self._caption = ""
+        self.length_m = self.pixels = 0
+        self.hide()
+
+    def set_scale(self, scale):
+        limit = 70 / scale if scale > 0 else 0
+        if not limit or not math.isfinite(limit):
+            self.pixels = 0
+            self.hide()
+            return
+        unit = 10.0 ** math.floor(math.log10(limit))
+        self.length_m = next((n * unit for n in (5, 2) if n * unit <= limit), unit)
+        self.pixels = self.length_m * scale
+        if self.length_m >= 1000:
+            self._caption = f"{self.length_m / 1000:g} km"
+        elif self.length_m < 1:
+            self._caption = f"{self.length_m * 100:g} cm"
+        else:
+            self._caption = f"{self.length_m:g} m"
+        width = self.pixels + QFontMetricsF(self._font).horizontalAdvance(self._caption) + 24
+        self.setFixedSize(math.ceil(width), 26)
+        self.show()
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        try:
+            painter.setRenderHint(QPainter.Antialiasing)
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(255, 255, 255, 220))
+            painter.setFont(self._font)
+            right = 9 + self.pixels
+            painter.drawRoundedRect(self.rect(), 5, 5)
+            painter.setPen(QPen(QColor("#284d45"), 1.5))
+            painter.drawLine(QPointF(9, 15), QPointF(right, 15))
+            for x in (9, right):
+                painter.drawLine(QPointF(x, 10), QPointF(x, 15))
+            painter.drawText(QPointF(right + 7, 17), self._caption)
+        finally:
+            painter.end()
+
+
 class FieldCanvas(QGraphicsView):
     polygonFinished = Signal(str, list)
     pairFinished = Signal(str, list)
@@ -66,7 +225,7 @@ class FieldCanvas(QGraphicsView):
         super().__init__()
         self.setScene(QGraphicsScene(self))
         self.setRenderHint(QPainter.Antialiasing)
-        self.setBackgroundBrush(QColor("#edf2ee"))
+        self.setBackgroundBrush(QColor("#eef4f3"))
         self.setTransformationAnchor(QGraphicsView.AnchorUnderMouse)
         self.setDragMode(QGraphicsView.ScrollHandDrag)
         self.setMouseTracking(True)
@@ -79,12 +238,23 @@ class FieldCanvas(QGraphicsView):
         self.drag_node = None
         self.plot_items = {}
         self.label_items = {}
+        self._groups = {}
+        self._label_scale = None
+        self._font = ui_font()
+        self._font.setPixelSize(13)
+        self._font.setWeight(QFont.DemiBold)
+        self._metrics = QFontMetricsF(self._font)
+        self._small_font = QFont(self._font)
+        self._small_font.setPixelSize(11)
+        self._small_metrics = QFontMetricsF(self._small_font)
+        self._metric_map = False
+        self.scale_bar = _ScaleBar(self)
         self.base_image = None
         self.tile = None
         self.scene().selectionChanged.connect(self._selection)
         self.label_mode = "编号"
         # Mode chip on the map: users must always see which tool is active.
-        self.mode_chip = QLabel(self.viewport())
+        self.mode_chip = QLabel(self)
         self.mode_chip.setObjectName("modeChip")
         self.mode_chip.setStyleSheet(
             "#modeChip{background:rgba(22,79,68,215);color:white;padding:6px 10px;border-radius:6px;}"
@@ -92,6 +262,34 @@ class FieldCanvas(QGraphicsView):
         self.mode_chip.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.mode_chip.move(10, 10)
         self.mode_chip.hide()
+
+    def _sync_overlays(self):
+        transform = self.transform()
+        scale = min(abs(transform.m11()), abs(transform.m22()))
+        if self._label_scale == scale:
+            return
+        self._label_scale = scale
+        for footprint, labels in self._groups.items():
+            font, metrics = self._font, self._metrics
+            if min(footprint[:2]) * scale < self._metrics.height() + 4:
+                font, metrics = self._small_font, self._small_metrics
+            limit = _text_limit(footprint, scale, math.ceil(metrics.height()))
+            for label in labels:
+                label.fit(limit, self.label_mode != "编号", font, metrics)
+        if self._metric_map:
+            self.scale_bar.set_scale(scale)
+        else:
+            self.scale_bar.hide()
+
+    def paintEvent(self, event):
+        self._sync_overlays()
+        viewport = self.viewport().geometry()
+        self.scale_bar.move(viewport.left() + 9, viewport.bottom() - self.scale_bar.height() - 8)
+        super().paintEvent(event)
+
+    def scale(self, sx, sy):
+        super().scale(sx, sy)
+        self._sync_overlays()
 
     def _selection(self):
         for item in self.scene().selectedItems():
@@ -178,13 +376,24 @@ class FieldCanvas(QGraphicsView):
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event):
-        point = self.mapToScene(event.position().toPoint())
+        pos = event.position().toPoint()
+        if self._metric_map and self.scale_bar.pixels:
+            # Reveal plots beneath the overlay while measuring or selecting.
+            self.scale_bar.setVisible(
+                not self.scale_bar.geometry().contains(self.viewport().mapTo(self, pos))
+            )
+        point = self.mapToScene(pos)
         self.positionChanged.emit(point.x(), point.y())
         if self.drag_node is not None:
             self.points[self.drag_node] = [point.x(), point.y()]
             self.draw_preview()
             return
         super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event):
+        if self._metric_map and self.scale_bar.pixels:
+            self.scale_bar.show()
+        super().leaveEvent(event)
 
     def mouseReleaseEvent(self, event):
         if self.drag_node is not None:
@@ -248,6 +457,7 @@ class FieldCanvas(QGraphicsView):
                 ),
                 Qt.KeepAspectRatio,
             )
+            self._sync_overlays()
 
     def set_image(self, array, affine, tile=False):
         if not tile and self.tile is not None:
@@ -279,7 +489,8 @@ class FieldCanvas(QGraphicsView):
         if self.label_items:
             for region in project.regions:
                 for plot in region.plots:
-                    self.label_items[plot.uid].setText(self._label(plot))
+                    label = self.label_items[plot.uid]
+                    label.setText(self._label(plot), abbreviate=self.label_mode != "编号")
 
     def _label(self, plot):
         if self.label_mode == "编号":
@@ -292,7 +503,9 @@ class FieldCanvas(QGraphicsView):
         fill.setAlpha(50 if region.stale else (120 if plot.material else 75))
         item.setBrush(QBrush(fill))
         material = plot.material["name"] if plot.material else "未分配"
-        item.setToolTip(f"{region.name} / 小区 {plot.number}\n{material}\n作业块 {block_label(region, plot)}")
+        item.setToolTip(
+            f"{region.name} / 小区 {plot.number}\n{material}\n作业块 {block_label(region, plot)}"
+        )
 
     def update_region_appearance(self, project, region):
         index = next(i for i, item in enumerate(project.regions) if item.uid == region.uid)
@@ -301,7 +514,8 @@ class FieldCanvas(QGraphicsView):
             self._style_plot(self.plot_items[plot.uid], region, plot, color)
             label = self.label_items.get(plot.uid)
             if label is not None:
-                label.setText(self._label(plot))
+                label.setText(self._label(plot), abbreviate=self.label_mode != "编号")
+                label.setToolTip(self.plot_items[plot.uid].toolTip())
 
     def refresh(self, project):
         self.reset_interaction()
@@ -314,12 +528,16 @@ class FieldCanvas(QGraphicsView):
                     scene.removeItem(image)
                 self.plot_items.clear()
                 self.label_items.clear()
+                self._groups.clear()
+                self._label_scale = None
+                self._metric_map = bool(project.scale_ready and (project.boundary or project.image))
                 scene.clear()
                 for image in images:
                     scene.addItem(image)
                 self._draw_layout(project)
             finally:
                 scene.setItemIndexMethod(QGraphicsScene.BspTreeIndex)
+        self._sync_overlays()
 
     def _draw_layout(self, project):
         scene = self.scene()
@@ -337,7 +555,11 @@ class FieldCanvas(QGraphicsView):
             color = COLORS[index % len(COLORS)]
             self._polygon(from_wkt(region.boundary), pen(color, 2), transparent)
             row_path = QPainterPath()
-            plot_pen = pen(color, 1)
+            outline = QColor(color)
+            outline.setAlpha(185)
+            # A zero-width Qt pen is a one-pixel hairline. Width 1 would also
+            # expand the hit area by half a *metre* and steal adjacent clicks.
+            plot_pen = pen(outline, 0)
             for plot in region.plots:
                 shape = from_wkt(plot.geometry)
                 item = self._polygon(shape, plot_pen, transparent)
@@ -349,17 +571,22 @@ class FieldCanvas(QGraphicsView):
                     row_path.moveTo(*start)
                     row_path.lineTo(*end)
                 if draw_labels:
-                    text = scene.addSimpleText(self._label(plot))
-                    text.setFlag(QGraphicsItem.ItemIgnoresTransformations)
-                    center = shape.centroid
-                    text.setPos(center.x, center.y)
-                    text.setZValue(4)
-                    font = text.font()
-                    font.setPointSize(8)
-                    text.setFont(font)
+                    polygon = item.polygon()
+                    text = _PlotLabel(
+                        self._label(plot),
+                        polygon.boundingRect().center(),
+                        self._font,
+                        self._metrics,
+                        self.base_image is not None or len(plot.row_lines) % 2 != 0,
+                    )
+                    text.setToolTip(item.toolTip())
+                    scene.addItem(text)
                     self.label_items[plot.uid] = text
+                    self._groups.setdefault(_footprint(polygon), []).append(text)
             if not row_path.isEmpty():
-                rows = scene.addPath(row_path, pen(color, 0.6))
+                line_color = QColor(color)
+                line_color.setAlpha(115)
+                rows = scene.addPath(row_path, pen(line_color, 0.7))
                 rows.setZValue(2)
                 rows.setAcceptedMouseButtons(Qt.NoButton)
         if boundary is not None:

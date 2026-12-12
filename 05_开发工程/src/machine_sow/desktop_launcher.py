@@ -64,6 +64,7 @@ def smoke_test(window, target):
     import numpy as np
     import rasterio
     from rasterio.transform import from_origin
+    from PySide6.QtGui import QIcon
     from shapely.geometry import box
 
     from machine_sow import __version__
@@ -73,6 +74,14 @@ def smoke_test(window, target):
     from machine_sow.planning.models import LayoutParameters, Project, Region
     from machine_sow.planning.sowing import generate_plan_from_layout
     from machine_sow.planning.store import ProjectStore
+
+    for arrow in ("up", "down"):
+        assert not QIcon(f"sowicons:{arrow}.svg").pixmap(10, 7).isNull()
+    assert window.pages.currentWidget() is window.start_panel
+    window.grab().save(str(target / "welcome.png"))
+    window.start_panel.example_button.click()
+    assert window.pages.currentWidget() is window.editor
+    assert window.table.rowCount() == 40 and window.store is None
 
     image = target / "synthetic-georeferenced.tif"
     with rasterio.open(
@@ -210,6 +219,7 @@ def smoke_test(window, target):
         "trial_positions": len(rows),
         "rectangular_workbook_verified": True,
         "version": __version__,
+        "welcome_example_plots": 40,
         "frozen": bool(getattr(sys, "frozen", False)),
         "A_plots": 40,
         "A_planting_rows": 80,

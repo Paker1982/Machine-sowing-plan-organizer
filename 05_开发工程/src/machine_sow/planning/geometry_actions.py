@@ -68,6 +68,7 @@ class GeometryActionsMixin:
             return
         self.tabs.setCurrentIndex(0)
         self.canvas.set_mode(mode)
+        self.canvas.setFocus()
 
     def back_point(self):
         if self.canvas.points:
@@ -229,7 +230,9 @@ class GeometryActionsMixin:
         index = self.exclusions.currentRow()
         if index >= 0:
             e = self.project.exclusions[index]
+            self.tabs.setCurrentWidget(self.canvas)
             self.canvas.edit_polygon(e["uid"], e["geometry"])
+            self.canvas.setFocus()
 
     def accept_edit(self, key, points):
         try:

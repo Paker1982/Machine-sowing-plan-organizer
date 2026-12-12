@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "machine-sow"
-version = "0.5.0"
+version = "0.5.1"
 description = "机播方案整理软件"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -28,6 +28,9 @@ machine-sow-desktop = "machine_sow.desktop_launcher:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
+
+[tool.setuptools.package-data]
+"machine_sow.planning" = ["icons/*.svg"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
