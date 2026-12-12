@@ -1,6 +1,8 @@
 # 开发文档与用户说明
 
-## V0.5.1 开发版
+## V0.5.1 预发布版
+
+[下载 Apple 芯片 Mac 应用](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.5.1-preview.1/Machine-sow-v0.5.1-macOS-arm64.zip) · [下载完整手册和练习](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.5.1-preview.1/Machine-sow-v0.5.1-Mac-Guide-and-Examples.zip) · [发布说明与校验](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.5.1-preview.1) · [容器命令行示例](../packaging/container/README.md)
 
 [完整图文手册](user-guide/V0.5.1_完整图文操作手册.md) · [PDF](user-guide/downloads/v051/Machine-sow-v0.5.1-Mac-Guide.pdf) · [Word](user-guide/downloads/v051/Machine-sow-v0.5.1-Mac-Guide.docx) · [配套练习](user-guide/示例文件/README.md)
 

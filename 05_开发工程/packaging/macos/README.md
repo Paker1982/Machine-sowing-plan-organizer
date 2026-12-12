@@ -1,6 +1,6 @@
 # V0.5.1 macOS Apple 芯片版启动与构建
 
-本页命令针对 V0.5.1 源码。新版入口见[界面使用指引](../../docs/user-guide/V0.5.1_界面使用指引.md)。试验设置沿用 V0.5.0，参阅[双点练习](../../docs/user-guide/V0.5.0_试验设计与排布比较.md)和[核验记录](../../docs/release-notes/V0.5.0更新记录_2026-12-12.md)。下方旧版发布链接仍为 V0.4.1。
+本页命令针对 V0.5.1 源码。新版入口见[界面使用指引](../../docs/user-guide/V0.5.1_界面使用指引.md)。试验设置沿用 V0.5.0，参阅[双点练习](../../docs/user-guide/V0.5.0_试验设计与排布比较.md)和[核验记录](../../docs/release-notes/V0.5.0更新记录_2026-12-12.md)。[本版试用下载](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.5.1-preview.1) · [手册与练习](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.5.1-preview.1/Machine-sow-v0.5.1-Mac-Guide-and-Examples.zip) · [SHA-256 校验文件](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.5.1-preview.1/SHA256SUMS.txt)。V0.4.1 仍是双平台稳定版。
 
 普通用户可下载 Mac 版 ZIP，解压后打开其中的 `.app`。本构建面向 Apple 芯片（arm64），采用本地临时签名，尚未经过 Apple 公证。Intel Mac 和其他 Mac 系统版本的运行情况需要分别验证。[V0.4.1 发布页](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.4.1) · [V0.4.1 验证记录](../../docs/release-notes/V0.4.1更新记录_2026-12-01.md)
 

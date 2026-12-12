@@ -1,6 +1,18 @@
 # 田间机播规划软件
 
-**V0.5.1 开发版** 新增快速建田和可直接打开的双点示例。小区表与装种表可按材料、地点或小区编号查找，双击跳回地图。[新版界面与练习](05_开发工程/docs/user-guide/V0.5.1_界面使用指引.md) · [本版验证记录](05_开发工程/docs/release-notes/V0.5.1更新记录_2026-12-12.md)
+离线规划田块、排布小区、分配材料，导出规划图与 Excel 装种表。
+
+| 使用场景 | 版本与下载 |
+| --- | --- |
+| 在 Apple 芯片 Mac 上体验新界面和多点试验 | **[V0.5.1 Mac 试用版](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.5.1-preview.1/Machine-sow-v0.5.1-macOS-arm64.zip)** · [手册与练习 ZIP](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.5.1-preview.1/Machine-sow-v0.5.1-Mac-Guide-and-Examples.zip) · [校验文件](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.5.1-preview.1/SHA256SUMS.txt) |
+| 下载 Windows 或 Mac 稳定版 | [V0.4.1 Windows x64](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.4.1/Machine-sow-v0.4.1-Windows-x64.zip) · [V0.4.1 Mac arm64](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.4.1/Machine-sow-v0.4.1-macOS-arm64.zip) |
+| 在 Linux 容器内按行列数批量生成装种表 | [V0.5.1 命令行镜像](https://github.com/Paker1982/Machine-sowing-plan-organizer/pkgs/container/machine-sow) · [Docker 使用示例](05_开发工程/packaging/container/README.md) |
+
+## V0.5.1 Mac 预发布版
+
+[发布说明](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.5.1-preview.1) · 标签 `v0.5.1-preview.1`。用 Finder 完整解压应用。此版采用本地临时签名，未经 Apple 公证，macOS 可能阻止启动。请在副本上试用，保留原工程及同名附件目录。
+
+**V0.5.1** 新增快速建田和可直接打开的双点示例。小区表与装种表可按材料、地点或小区编号查找，双击跳回地图。[新版界面与练习](05_开发工程/docs/user-guide/V0.5.1_界面使用指引.md) · [本版验证记录](05_开发工程/docs/release-notes/V0.5.1更新记录_2026-12-12.md)
 
 ### V0.5.1 使用说明
 
@@ -12,11 +24,20 @@
 
 **V0.5.0** 新增[田间试验设计和排布方案比较](05_开发工程/docs/user-guide/V0.5.0_试验设计与排布比较.md)。一份材料表可用于多个地点，按重复核对固定对照、缺种位置和装种条目。先在副本上比较方向和偏移，再决定采用哪套排布。[版本说明](05_开发工程/docs/release-notes/V0.5.0更新记录_2026-12-12.md)
 
-## 已发布的 V0.4.1 下载
+## 命令行镜像
 
-**[下载 Windows x64 版（ZIP）](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.4.1/Machine-sow-v0.4.1-Windows-x64.zip)** · **[下载 Mac 版（Apple 芯片，ZIP）](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.4.1/Machine-sow-v0.4.1-macOS-arm64.zip)**
+用 Docker 拉取 [GitHub Packages 上的公开镜像](https://github.com/Paker1982/Machine-sowing-plan-organizer/pkgs/container/machine-sow)。同一标签支持 Linux amd64 和 arm64。该镜像提供矩形机播命令行模块，桌面地图与试验设计请使用 Mac 应用。
 
-这款离线桌面软件用于规划田块和分区、排列小区、分配材料，并导出规划图与装种表。V0.4.1 沿用四步规划界面，改进大工程的地图刷新、装种预览和 Excel 导出。可直接打开已有 SQLite 工程。[本版更新与验证范围](05_开发工程/docs/release-notes/V0.4.1更新记录_2026-12-01.md) · [发布页](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.4.1)
+```bash
+docker pull ghcr.io/paker1982/machine-sow:0.5.1-preview.1
+docker run --rm ghcr.io/paker1982/machine-sow:0.5.1-preview.1 --help
+```
+
+[导入材料并生成九张工作表](05_开发工程/packaging/container/README.md) · [双架构构建与验证](https://github.com/Paker1982/Machine-sowing-plan-organizer/actions/runs/48927392179)
+
+## V0.4.1 双平台稳定版
+
+V0.4.1 沿用四步规划界面，改进大工程的地图刷新、装种预览和 Excel 导出。可直接打开已有 SQLite 工程。[本版更新与验证范围](05_开发工程/docs/release-notes/V0.4.1更新记录_2026-12-01.md) · [发布页](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.4.1)
 
 ## 开始使用
 

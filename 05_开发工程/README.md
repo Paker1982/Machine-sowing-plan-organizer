@@ -1,6 +1,6 @@
 # 田间机播规划软件 V0.5.1 开发工程
 
-本目录保存原生 PySide6 桌面程序、矩形机播 CLI、测试和双平台构建配置。V0.5.1 的[新版界面与练习](docs/user-guide/V0.5.1_界面使用指引.md)配有八张 Mac 实机图，继续使用 V0.5.0 的[试验设计与排布比较](docs/user-guide/V0.5.0_试验设计与排布比较.md)。[软件首页](../README.md)的下载仍对应 V0.4.1。版本变更与验证环境见 [V0.5.1 更新记录](docs/release-notes/V0.5.1更新记录_2026-12-12.md)和[更新目录](docs/release-notes/README.md)。
+本目录保存原生 PySide6 桌面程序、矩形机播 CLI、测试和双平台构建配置。V0.5.1 的[新版界面与练习](docs/user-guide/V0.5.1_界面使用指引.md)配有八张 Mac 实机图，继续使用 V0.5.0 的[试验设计与排布比较](docs/user-guide/V0.5.0_试验设计与排布比较.md)。[软件首页](../README.md)提供 [V0.5.1 Mac 试用版](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.5.1-preview.1)及 V0.4.1 双平台稳定版。矩形机播命令行另有[双架构容器](packaging/container/README.md)。版本变更与验证环境见 [V0.5.1 更新记录](docs/release-notes/V0.5.1更新记录_2026-12-12.md)和[更新目录](docs/release-notes/README.md)。
 
 Mac 版操作与练习见 [完整图文手册](docs/user-guide/V0.5.1_完整图文操作手册.md) · [PDF](docs/user-guide/downloads/v051/Machine-sow-v0.5.1-Mac-Guide.pdf) · [Word](docs/user-guide/downloads/v051/Machine-sow-v0.5.1-Mac-Guide.docx) · [配套练习](docs/user-guide/示例文件/README.md)。
 
