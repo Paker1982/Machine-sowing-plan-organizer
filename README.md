@@ -1,4 +1,8 @@
-# 田间机播规划软件 V0.4.1
+# 田间机播规划软件
+
+**开发版 V0.5.0** 新增[田间试验设计和排布方案比较](05_开发工程/docs/user-guide/V0.5.0_试验设计与排布比较.md)。一份材料表可用于多个地点，按重复核对固定对照、缺种位置和装种条目。先在副本上比较方向和偏移，再决定采用哪套排布。[版本说明](05_开发工程/docs/release-notes/V0.5.0更新记录_2026-12-12.md)
+
+## 已发布的 V0.4.1 下载
 
 **[下载 Windows x64 版（ZIP）](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.4.1/Machine-sow-v0.4.1-Windows-x64.zip)** · **[下载 Mac 版（Apple 芯片，ZIP）](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.4.1/Machine-sow-v0.4.1-macOS-arm64.zip)**
 

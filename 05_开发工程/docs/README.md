@@ -1,6 +1,10 @@
 # 开发文档与用户说明
 
-## 当前版本 V0.4.1
+## 开发版 V0.5.0
+
+从[双点实例](user-guide/V0.5.0_试验设计与排布比较.md)开始，使用[八份材料样表](user-guide/示例文件/试验设计_8份材料.csv)练习。详见[改动与核验](release-notes/V0.5.0更新记录_2026-12-12.md)。
+
+## 发布版 V0.4.1
 
 - 下载 Windows x64 或 Apple 芯片 Mac 软件，查看平台说明。[软件首页](../../README.md) · [V0.4.1 发布页](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.4.1)
 - 查阅本版的性能优化、兼容性和验证范围。[V0.4.1 更新记录](release-notes/V0.4.1更新记录_2026-12-01.md) · [更新目录](release-notes/README.md)
