@@ -28,8 +28,11 @@ def field():
     project = Project(name="双点试验", boundary=box(0, 0, 20, 12).wkt)
     for name, y in (("鹤壁", 0), ("济南", 7)):
         region = Region(
-            name, box(0, y, 20, y + 5).wkt,
-            parameters=LayoutParameters(5, 0.5, 2), machine_spacing=0.5, port_count=4,
+            name,
+            box(0, y, 20, y + 5).wkt,
+            parameters=LayoutParameters(5, 0.5, 2),
+            machine_spacing=0.5,
+            port_count=4,
         )
         project.regions.append(region)
         apply_layout(project, *generate_layout(project, region.uid))
@@ -41,8 +44,15 @@ def design(project, only_second=False):
     if only_second:
         del sites[project.regions[0].uid]
     return preview_trial_design(
-        project, read_source(SAMPLE)[2], sites=sites, name_column="材料名称", id_column="材料编号",
-        replicates=2, seed=2026, controls={2: 1}, missing_by_site={project.regions[1].uid: {5}},
+        project,
+        read_source(SAMPLE)[2],
+        sites=sites,
+        name_column="材料名称",
+        id_column="材料编号",
+        replicates=2,
+        seed=2026,
+        controls={2: 1},
+        missing_by_site={project.regions[1].uid: {5}},
     ).project
 
 
@@ -123,3 +133,38 @@ def test_mixed_plot_table_and_both_user_entry_points(qtbot, field, monkeypatch):
         if action.text() in {"比较排布方案", "田间试验设计"}:
             action.trigger()
     assert calls == [("比较", window), ("试验", window)] * 2
+
+
+def test_site_names_are_unique_across_separate_designs(field):
+    project = design(field, only_second=True)
+    with pytest.raises(ValueError, match="重复"):
+        preview_trial_design(
+            project,
+            read_source(SAMPLE)[2],
+            sites={project.regions[0].uid: " 济南 "},
+            name_column="材料名称",
+        )
+    # Re-designing the same site still works, even if another site stays untouched.
+    updated = design(project, only_second=True)
+    assert len(list(trial_rows(updated))) == 16
+
+
+def test_incomplete_site_warns_before_saving_or_freezing(qtbot, field, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    from machine_sow.planning.trial_report import incomplete_sites
+
+    window = MainWindow()
+    qtbot.addWidget(window)
+    project = design(field)
+    assert not incomplete_sites(project)
+    comparison = compare_layouts(project, project.regions[1].uid)
+    apply_comparison(project, comparison, comparison.options[0])
+    window.project = project
+    window.refresh()
+    messages = []
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: messages.append(a[2]) or QMessageBox.No)
+    monkeypatch.setattr(window, "save", lambda: pytest.fail("cancel should not save"))
+    window.export_results()
+    assert "济南（0/16）" in messages[0] and "鹤壁" not in messages[0]
+    assert not project.published

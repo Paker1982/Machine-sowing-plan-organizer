@@ -17,6 +17,7 @@ from .models import Project
 from .output import atomic_output
 from .sowing import validate_for_export
 from .store import ProjectStore
+from .trial_report import incomplete_sites
 
 
 def _result_directory(directory, revision):
@@ -213,6 +214,20 @@ class FileActionsMixin:
         except Exception as exc:
             self.error(exc)
             return
+        incomplete = incomplete_sites(self.project)
+        if incomplete:
+            details = "、".join(incomplete[:6]) + (" 等" if len(incomplete) > 6 else "")
+            if (
+                QMessageBox.question(
+                    self,
+                    "试验设计位置不全",
+                    f"{details} 的试验位置不全。建议按原表重新设计受影响的地点。仍要按当前分配导出并冻结吗？",
+                    QMessageBox.Yes | QMessageBox.No,
+                    QMessageBox.No,
+                )
+                != QMessageBox.Yes
+            ):
+                return
         if not self.save():
             return
         directory = QFileDialog.getExistingDirectory(self, "选择结果存放目录")

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .models import Project
-from .trial_design import iter_trial_records, latest_designs
+from .trial_design import active_sites, iter_trial_records
 
 
 def _labels(trial):
@@ -66,25 +66,30 @@ def trial_checks(project: Project, rows: list[dict]):
         count["controls"] += row["对照"] == "是"
         count["missing"] += row["安排状态"] == "缺种预留"
 
-    latest = latest_designs(project)
-    if not latest:
-        return
-    regions = {r.uid: r.name for r in project.regions}
-    for event in project.history:
-        if event.get("event") != "trial_design":
-            continue
-        for site in event["sites"]:
-            region_id = site["region_uid"]
-            if region_id not in regions or latest.get(region_id) != event["design_uid"]:
-                continue
-            for rep in range(1, event["replicates"] + 1):
-                count = counts[region_id, event["design_uid"], rep]
-                expected = event["treatment_count"]
-                note = "，位置不全，请重新设计" if count["positions"] != expected else ""
-                yield {
-                    "项目": f"{regions[region_id]} / {site['site']} / 重复 {rep}",
-                    "值": (
-                        f"位置 {count['positions']}/{expected}，其中固定对照 {count['controls']}，"
-                        f"缺种预留 {count['missing']}{note}"
-                    ),
-                }
+    for region, event, site in active_sites(project):
+        for rep in range(1, event["replicates"] + 1):
+            count = counts[region.uid, event["design_uid"], rep]
+            expected = event["treatment_count"]
+            note = "，位置不全，请重新设计" if count["positions"] != expected else ""
+            yield {
+                "项目": f"{region.name} / {site['site']} / 重复 {rep}",
+                "值": (
+                    f"位置 {count['positions']}/{expected}，其中固定对照 {count['controls']}，"
+                    f"缺种预留 {count['missing']}{note}"
+                ),
+            }
+
+
+def incomplete_sites(project: Project) -> list[str]:
+    """Warn before freezing when a layout no longer covers all design positions."""
+    result = []
+    for region, event, site in active_sites(project):
+        expected = event["replicates"] * event["treatment_count"]
+        actual = 0
+        for plot in region.plots:
+            material = plot.material or site["reserved"].get(plot.uid)
+            if material and material.get("trial", {}).get("design_uid") == event["design_uid"]:
+                actual += 1
+        if actual != expected:
+            result.append(f"{site['site']}（{actual}/{expected}）")
+    return result

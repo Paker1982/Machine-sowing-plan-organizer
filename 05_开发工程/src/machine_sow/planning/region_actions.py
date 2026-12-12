@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 from copy import deepcopy
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from PySide6.QtWidgets import QDialog, QFileDialog, QInputDialog, QMessageBox
@@ -14,6 +14,25 @@ from .geometry import apply_layout, block_label, generate_layout
 from .materials import allocate, apply_allocation, read_source, record_import_failure
 from .models import LayoutParameters
 from .sowing import generate_plan_from_layout
+from .trial_design import iter_trial_records
+
+
+def _trial_removal_notice(project, original, candidate):
+    """Reservations have no seed assignment, but still occupy trial positions."""
+    removed = {
+        row["plot"].uid: row["material"]["trial"]["missing"]
+        for row in iter_trial_records(replace(project, regions=[original]))
+    }
+    if not removed:
+        return ""
+    for plot in candidate.plots:
+        removed.pop(plot.uid, None)
+    if not removed:
+        return ""
+    return (
+        f"将移除 {len(removed)} 个试验设计位置，其中缺种预留 {sum(removed.values())} 个。"
+        "请重新核对试验设计，再定稿。\n"
+    )
 
 
 def allocation_message(region, allocation):
@@ -188,12 +207,14 @@ class RegionActionsMixin:
                 self.error("排列期间工程已改变，已保留最新修改，请重新排列。")
                 return
             region, changes = result
-            if changes["removed"] and any(p.material for p in r.plots):
+            notice = _trial_removal_notice(snapshot, r, region) if changes["removed"] else ""
+            if changes["removed"] and (notice or any(p.material for p in r.plots)):
                 if (
                     QMessageBox.question(
                         self,
                         "确认布局变化",
-                        f"保留 {changes['retained']}，新增 {changes['added']}，删除 {changes['removed']} 个小区。\n{len(changes['unassigned'])} 条材料转入未安排；其余分区保持原样。是否应用？",
+                        f"保留 {changes['retained']}，新增 {changes['added']}，删除 {changes['removed']} 个小区。\n"
+                        f"{notice}{len(changes['unassigned'])} 条材料转入未安排；其余分区保持原样。是否应用？",
                     )
                     != QMessageBox.Yes
                 ):

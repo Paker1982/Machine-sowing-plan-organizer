@@ -102,7 +102,9 @@ def test_lock_and_stale_result_guard(window, monkeypatch):
     assert window.project.name == "其他编辑" and not window.undo_stack
 
 
-def test_missing_seed_only_is_not_counted_as_material_but_triggers_trial_warning(window, qtbot, monkeypatch):
+def test_missing_seed_only_is_not_counted_as_material_but_triggers_trial_warning(
+    window, qtbot, monkeypatch
+):
     region = window.region()
     region.port_count = 4
     reserved = region.plots[0].uid
@@ -111,7 +113,12 @@ def test_missing_seed_only_is_not_counted_as_material_but_triggers_trial_warning
         {
             "event": "trial_design",
             "design_uid": "trial",
-            "sites": [{"region_uid": region.uid, "reserved": {reserved: {"trial": {"missing": True}}}}],
+            "sites": [
+                {
+                    "region_uid": region.uid,
+                    "reserved": {reserved: {"trial": {"missing": True, "design_uid": "trial"}}},
+                }
+            ],
         }
     ]
     comparison = compare_layouts(window.project, region.uid)

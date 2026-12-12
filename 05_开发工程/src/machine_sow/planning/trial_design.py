@@ -63,7 +63,8 @@ def _validate_sites(project, sites, required, missing_by_site, treatments):
         raise ValueError("缺种记录包含未选择的分区。")
     regions = {region.uid: region for region in project.regions}
     selected = {}
-    seen = set()
+    # A site name is part of the randomization key even across separate edits.
+    seen = {site["site"].casefold() for region, _, site in active_sites(project) if region.uid not in sites}
     for key, label in sites.items():
         region = regions.get(key)
         if region is None:
@@ -74,9 +75,11 @@ def _validate_sites(project, sites, required, missing_by_site, treatments):
             raise ValueError(f"请先排列分区 {region.name}，再进行试验设计。")
         site = unicodedata.normalize("NFC", label.strip())
         if not site or site.casefold() in seen:
-            raise ValueError("地点名称不能为空或重复，每个分区对应一个独立地点。")
+            raise ValueError("地点名称不能为空或重复，请同时核对其他分区已经使用的地点名。")
         if len(region.plots) < required:
-            raise ValueError(f"{site} 需要 {required} 个小区，现有 {len(region.plots)} 个。缺种也保留位置。")
+            raise ValueError(
+                f"{site} 需要 {required} 个小区，现有 {len(region.plots)} 个。缺种也保留位置。"
+            )
         missing = set(missing_by_site.get(key, ()))
         if missing - treatments.keys() or len(missing) == len(treatments):
             raise ValueError(f"{site} 缺种行号无效或全部缺种，请核对材料。")
@@ -213,28 +216,32 @@ def latest_designs(project: Project) -> dict[str, str]:
     return latest
 
 
+def active_sites(project: Project):
+    """Latest design per existing region, including sites with no surviving positions."""
+    latest = latest_designs(project)
+    if not latest:
+        return
+    current = {}
+    for event in project.history:
+        if event.get("event") == "trial_design":
+            for site in event["sites"]:
+                key = site["region_uid"]
+                if latest.get(key) == event["design_uid"]:
+                    current[key] = (event, site)
+    for region in project.regions:
+        if region.uid in current:
+            yield region, *current[region.uid]
+
+
 def iter_trial_records(project: Project) -> Iterator[dict]:
     """Yield active plot records, including explicitly reserved missing treatments.
 
     A later whole-region replacement retires the old reservations in that
     region only. Removed plots remain in history, never in the current table.
     """
-    latest = latest_designs(project)
-    if not latest:
-        return
-    reservations = {}
-    for event in project.history:
-        if event.get("event") == "trial_design":
-            for site in event["sites"]:
-                key = site["region_uid"]
-                if latest.get(key) == event["design_uid"]:
-                    reservations[key] = site["reserved"]
-
-    for region in project.regions:
-        if region.uid not in latest:
-            continue
-        reserved = reservations.get(region.uid, {})
+    for region, event, site in active_sites(project):
+        reserved = site["reserved"]
         for plot in sorted(region.plots, key=lambda p: p.number):
             material = plot.material or reserved.get(plot.uid)
-            if material and material.get("trial"):
+            if material and material.get("trial", {}).get("design_uid") == event["design_uid"]:
                 yield {"region": region, "plot": plot, "material": material}
