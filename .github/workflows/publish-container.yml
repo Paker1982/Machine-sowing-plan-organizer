@@ -1,0 +1,90 @@
+name: Publish machine-sow CLI
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag matching pyproject.toml (e.g. 0.5.1-preview.1)
+        required: true
+        type: string
+        default: '0.5.1-preview.1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-machine-sow
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/paker1982/machine-sow
+  TAG: ${{ inputs.tag }}
+  PACK: 05_开发工程/packaging/container
+
+jobs:
+  native:
+    if: github.repository == 'Paker1982/Machine-sowing-plan-organizer' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check package version and build
+        run: |
+          python3 - <<'PY'
+          import os, re, tomllib
+          with open("05_开发工程/pyproject.toml", "rb") as f:
+              version = tomllib.load(f)["project"]["version"]
+          if not re.fullmatch(re.escape(version) + r"(?:-(?:preview|rc)\.[1-9][0-9]*)?", os.environ["TAG"]):
+              raise SystemExit(f"Expected a tag for {version}")
+          PY
+          docker build --pull -f "$PACK/Dockerfile" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$TAG" \
+            --label "org.opencontainers.image.description=Machine Sow CLI | 生成矩形田块机播装种顺序和九表 Excel 工作簿" \
+            -t "$IMAGE:$TAG-$ARCH" .
+          test "$(docker image inspect -f '{{.Architecture}}' "$IMAGE:$TAG-$ARCH")" = "$ARCH"
+      - name: Verify nine sheets offline before publishing
+        run: sh "$PACK/smoke-test.sh" "$IMAGE:$TAG-$ARCH"
+      - name: Push and retest the registry image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker push "$IMAGE:$TAG-$ARCH"
+          docker pull "$IMAGE:$TAG-$ARCH"
+          sh "$PACK/smoke-test.sh" "$IMAGE:$TAG-$ARCH"
+
+  publish:
+    needs: native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - name: Publish one tag for both architectures
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker buildx imagetools create -t "$IMAGE:$TAG" "$IMAGE:$TAG-amd64" "$IMAGE:$TAG-arm64"
+          docker buildx imagetools inspect "$IMAGE:$TAG" --raw | \
+            jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] | sort == ["amd64","arm64"]'
+          docker buildx imagetools inspect "$IMAGE:$TAG" | tee -a "$GITHUB_STEP_SUMMARY"

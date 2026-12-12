@@ -1,0 +1,20 @@
+# Only send the CLI and its pinned dependencies to the builder.
+**
+!05_开发工程/packaging/container/requirements.txt
+!05_开发工程/pyproject.toml
+!05_开发工程/src/machine_sow/__init__.py
+!05_开发工程/src/machine_sow/__main__.py
+!05_开发工程/src/machine_sow/cli.py
+!05_开发工程/src/machine_sow/core.py
+!05_开发工程/src/machine_sow/excel_io.py
+!05_开发工程/src/machine_sow/layout.py
+!05_开发工程/src/machine_sow/materials.py
+!05_开发工程/src/machine_sow/models.py
+!05_开发工程/src/machine_sow/plan.py
+!05_开发工程/src/machine_sow/planning/__init__.py
+!05_开发工程/src/machine_sow/planning/_assets.py
+!05_开发工程/src/machine_sow/planning/material_matching.py
+!05_开发工程/src/machine_sow/planning/materials.py
+!05_开发工程/src/machine_sow/planning/models.py
+!05_开发工程/src/machine_sow/planning/output.py
+!05_开发工程/src/machine_sow/planning/store.py
