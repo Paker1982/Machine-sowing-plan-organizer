@@ -33,22 +33,25 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
+          # Setuptools writes the editable .pth with Windows ANSI encoding.
+          # Give only this ephemeral checkout an ASCII source directory.
+          Rename-Item -LiteralPath './05_开发工程' -NewName 'project'
           python -m venv .venv
           $py = '.venv/Scripts/python.exe'
-          & $py -m pip install -r './05_开发工程/packaging/windows/build-tools-lock.txt'
-          & $py -m pip install -r './05_开发工程/packaging/windows/runtime-lock.txt'
-          & $py -m pip install --no-build-isolation --no-deps -e './05_开发工程'
+          & $py -m pip install -r './project/packaging/windows/build-tools-lock.txt'
+          & $py -m pip install -r './project/packaging/windows/runtime-lock.txt'
+          & $py -m pip install --no-build-isolation --no-deps -e './project'
           & $py -m pip check
       - name: Build Windows x64, run frozen self-test and verify every ZIP member
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          & './05_开发工程/packaging/windows/build_release.ps1' -SkipInstall
+          & './project/packaging/windows/build_release.ps1' -SkipInstall
       - name: Test the extracted archive and launch the desktop
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $zip = @(Get-Item './05_开发工程/dist/native-*/Machine-sow-v0.5.1-Windows-x64.zip')
+          $zip = @(Get-Item './project/dist/native-*/Machine-sow-v0.5.1-Windows-x64.zip')
           if ($zip.Count -ne 1) { throw 'Expected one release ZIP' }
           $extract = Join-Path $env:RUNNER_TEMP 'extracted'
           Expand-Archive -LiteralPath $zip[0].FullName -DestinationPath $extract
