@@ -113,10 +113,16 @@ class WorkflowPanel(QWidget):
         row=QHBoxLayout();body.addLayout(row)
         _button("保存为模板",window.save_template,row,"把当前分区参数存为本项目模板");_button("套用模板",window.load_template,row)
         _button("设置各作业块起点",window.block_start,body)
+        self.compare_button = _button(
+            "比较排布方案", window.compare_layouts, body, "试算多种方向和偏移，选中方案确认后才应用"
+        )
 
         # 3 Materials
         self.step_material=StepSection(3,"材料");rl.addWidget(self.step_material);body=self.step_material.body
         _button("导入材料到当前分区",window.import_material,body,"Excel 或 CSV；每小区一份材料")
+        self.trial_button = _button(
+            "田间试验设计", window.design_trial, body, "从一份清单为多个分区安排重复、固定对照和缺种预留"
+        )
         self.clear_failure_button=_button("撤回失败的导入状态",window.clear_import_failure,body);self.clear_failure_button.hide()
 
         # 4 Check and export
@@ -130,7 +136,7 @@ class WorkflowPanel(QWidget):
         # Pinned actions: the two commands every session ends with stay visible at any window height.
         bar=QFrame();bar.setObjectName("actionBar");bar.setStyleSheet("#actionBar{border-top:1px solid #d5ddd8;}")
         bl=QVBoxLayout(bar);bl.setContentsMargins(4,8,4,4);bl.setSpacing(6)
-        self.pending_hint=QLabel("参数已修改，点“一键排列当前分区”后生效");self.pending_hint.setWordWrap(True)
+        self.pending_hint=QLabel("参数已修改，可先比较方案或直接排列");self.pending_hint.setWordWrap(True)
         self.pending_hint.setStyleSheet("color:#a35a12;");self.pending_hint.hide();bl.addWidget(self.pending_hint)
         self.calculate_button=_button("一键排列当前分区",window.calculate,bl,"应用参数并排列当前分区的完整小区")
         self.calculate_button.setStyleSheet(PRIMARY_STYLE)

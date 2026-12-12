@@ -48,7 +48,7 @@ def test_pyproject_is_the_single_version_and_dependency_configuration():
         config = tomllib.load(handle)
 
     project = config["project"]
-    assert project["version"] == "0.4.1"
+    assert project["version"] == "0.5.0"
     assert project["requires-python"] == ">=3.11"
     assert project["dependencies"] == [
         "pandas==2.3.2",
@@ -77,7 +77,8 @@ def test_pyproject_is_the_single_version_and_dependency_configuration():
 
 def test_source_checkout_version_comes_from_pyproject_without_a_literal_copy():
     init_source = (PACKAGE / "__init__.py").read_text(encoding="utf-8")
-    assert '"0.4.1"' not in init_source
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    assert version not in init_source
 
     completed = subprocess.run(
         [sys.executable, "-c", "import machine_sow; print(machine_sow.__version__)"],
@@ -89,7 +90,7 @@ def test_source_checkout_version_comes_from_pyproject_without_a_literal_copy():
         check=False,
     )
     assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.strip() == "0.4.1"
+    assert completed.stdout.strip() == version
 
 
 def test_compatibility_bridge_and_module_entrypoints_show_help():

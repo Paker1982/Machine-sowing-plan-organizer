@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from copy import deepcopy
 from dataclasses import asdict
 from pathlib import Path
 
@@ -37,7 +38,7 @@ def allocation_message(region, allocation):
 
 
 class RegionActionsMixin:
-    PENDING_MESSAGE = "参数已修改，尚未生效。点右下“一键排列当前分区”应用并重排。切换分区时也会先应用。地图仍是旧参数的结果。"
+    PENDING_MESSAGE = "参数已修改，尚未生效。可点“一键排列当前分区”或先“比较排布方案”。切换分区时也会先应用。地图仍是旧参数的结果。"
 
     def editable_region(self):
         region = self.region()
@@ -108,6 +109,41 @@ class RegionActionsMixin:
         self.workflow.set_pending(True)
         self.workflow.update_steps(self.project, self.region(), True, self.dirty)
 
+    def region_from_form(self):
+        """Read the pending options without editing the project or losing source precision."""
+        r = self.region()
+        if r is None:
+            raise ValueError("请先创建并选择分区。")
+        candidate = deepcopy(r)
+        if self.pending:
+            self._apply_form(candidate, self._read_parameters())
+        candidate.parameters.validate()
+        return candidate
+
+    def _read_parameters(self):
+        params = LayoutParameters(
+            **{
+                key: self._exact_values[key]
+                if widget.value() == self._displayed_values[key]
+                else widget.value()
+                for key, widget in self.inputs.items()
+            }
+        )
+        params.validate()
+        return params
+
+    def _apply_form(self, region, params):
+        geometry_changed = params != region.parameters
+        region.stale = region.stale or geometry_changed
+        region.parameters = params
+        region.port_count = int(self.ports.currentText())
+        region.machine_start = self.machine_start.currentText()
+        if self.spacing.value() != self._displayed_spacing:
+            region.machine_spacing = self.spacing.value()
+        region.field_start = self.field_start.currentText()
+        region.field_mode = "serpentine" if self.field_mode.currentIndex() == 0 else "row_restart"
+        return geometry_changed
+
     def apply_parameters(self):
         r = self.region()
         if not r:
@@ -119,32 +155,25 @@ class RegionActionsMixin:
             self.error("当前分区已锁定，请先解锁。")
             return False
         try:
-            params = LayoutParameters(
-                **{
-                    key: self._exact_values[key]
-                    if widget.value() == self._displayed_values[key]
-                    else widget.value()
-                    for key, widget in self.inputs.items()
-                }
-            )
-            params.validate()
+            params = self._read_parameters()
         except ValueError as exc:
             self.error(exc)
             return False
         self.checkpoint()
-        geometry_changed = params != r.parameters
-        if geometry_changed:
-            r.stale = True
-        r.parameters = params
-        r.port_count = int(self.ports.currentText())
-        r.machine_start = self.machine_start.currentText()
-        if self.spacing.value() != self._displayed_spacing:
-            r.machine_spacing = self.spacing.value()
-        r.field_start = self.field_start.currentText()
-        r.field_mode = "serpentine" if self.field_mode.currentIndex() == 0 else "row_restart"
+        geometry_changed = self._apply_form(r, params)
         self.pending = False
         self.refresh(layout_changed=geometry_changed)
         return True
+
+    def compare_layouts(self):
+        from .layout_dialog import open_layout_comparison
+
+        open_layout_comparison(self)
+
+    def design_trial(self):
+        from .trial_dialog import open_trial_design
+
+        open_trial_design(self)
 
     def calculate(self):
         if not self.apply_parameters():

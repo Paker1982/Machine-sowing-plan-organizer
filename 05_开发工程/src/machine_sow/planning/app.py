@@ -36,6 +36,7 @@ from .panels import RegionPanel, WorkflowPanel
 from .record_table import RecordTable
 from .region_actions import RegionActionsMixin
 from .tasks import TaskRunnerMixin
+from .trial_report import plot_trial_labels
 
 
 class MainWindow(TaskRunnerMixin, FileActionsMixin, GeometryActionsMixin, RegionActionsMixin, QMainWindow):
@@ -155,9 +156,12 @@ class MainWindow(TaskRunnerMixin, FileActionsMixin, GeometryActionsMixin, Region
             a = edit.addAction(title)
             a.triggered.connect(callback)
             a.setShortcuts(QKeySequence.keyBindings(shortcut))
+        self.tools_menu = self.menuBar().addMenu("工具")
+        self.tools_menu.addAction("比较排布方案", self.compare_layouts)
+        self.tools_menu.addAction("田间试验设计", self.design_trial)
         if sys.platform == "darwin":
             # Native macOS menu bars expose menus, not standalone top-level commands.
-            self.tools_menu = self.menuBar().addMenu("工具")
+            self.tools_menu.addSeparator()
             self.tools_menu.addAction("原机播模块", lambda: LegacyDialog(self).exec())
             self.help_menu = self.menuBar().addMenu("帮助")
             self.help_menu.addAction("操作说明", self.help)
@@ -227,12 +231,14 @@ class MainWindow(TaskRunnerMixin, FileActionsMixin, GeometryActionsMixin, Region
             if appearance_region is not None:
                 self.canvas.update_region_appearance(self.project, appearance_region)
         if layout_changed or appearance_region is not None:
+            labels, empty = plot_trial_labels(self.project)
             records = [
                 {
                     "分区": r.name,
                     "小区编号": p.number,
                     "作业块": block_label(r, p),
                     "材料": p.material["name"] if p.material else "未分配",
+                    **labels.get(p.uid, empty),
                     "种植行数": len(p.row_lines),
                     "空间行": p.grid_row,
                     "空间列": p.grid_col,
@@ -356,9 +362,9 @@ class MainWindow(TaskRunnerMixin, FileActionsMixin, GeometryActionsMixin, Region
             "操作说明",
             "1. 新建项目，载入底图并标定，或直接建立米制矩形田块。\n"
             "2. 逐点画田界，再画 A/B 分区；右键或 Enter 完成，退格退一点，Esc 取消。\n"
-            "3. 选择分区，在右侧②填写行长、行距、几行区、走道和机具实际行距；点右下“一键排列当前分区”（自动应用参数）。\n"
+            "3. 选择分区，在右侧②填写行长、行距、几行区、走道和机具实际行距；可在②“比较排布方案”预览后选择，或直接点“一键排列当前分区”。\n"
             "4. 分区锁定后不受其他分区重算影响。编辑节点后右键应用。\n"
-            "5. 导入材料到当前分区；每小区一份材料，自动展开到各实际种植行。\n"
+            "5. 在③导入材料，或用“田间试验设计”按地点设置重复、对照和缺种预留。请先核对预览。\n"
             "6. 预览装种顺序，保存工程，再导出定稿。需保留工程及同目录附件。\n"
             "右侧四个步骤的 ✓ / ● / ○ 表示已完成、当前该做、未开始。地图快捷键（先点一下地图）：V 平移、B 画田界、R 画分区、E 编辑分区、M 测距、F 适应全图。\n\n"
             "方向约定：角度 0° 的种植行沿 +X；90° 沿 +Y。旧机播的局部网格上→下对应种植方向，左→右对应横向。\n"

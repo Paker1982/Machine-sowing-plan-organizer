@@ -12,6 +12,7 @@ from .geometry import Cancelled, block_label, statistics
 from .models import Project
 from .output import atomic_output, check_cell, check_sheet_size
 from .sowing import iter_plan_events, validate_for_export
+from .trial_report import trial_checks, trial_rows
 
 
 def safe_cell(value):
@@ -149,6 +150,18 @@ def export_workbook(project: Project, path: str | Path, cancelled=lambda: False)
         ("未安排材料", project.unassigned),
         ("原始材料记录", raw),
     ]
+    design = []
+    for row in trial_rows(project):
+        if len(design) % 100 == 0:
+            _check_cancelled(cancelled)
+        design.append(row)
+    if design:
+        tables.append(("田间试验设计", design))
+        reports.extend([
+            {"项目": "试验设计位置数", "值": len(design)},
+            {"项目": "其中缺种预留小区", "值": sum(r["安排状态"] == "缺种预留" for r in design)},
+        ])
+    reports.extend(trial_checks(project, design))
     path = Path(path)
     wb = Workbook(write_only=True)
     try:

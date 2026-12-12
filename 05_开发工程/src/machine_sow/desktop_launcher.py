@@ -171,7 +171,43 @@ def smoke_test(window, target):
             "s",
         ):
             raise ValueError("矩形机播材料文本或工作表校验失败。")
+    # Verify the new dialogs, comparison engine, design and exported plot links
+    # together in the packaged runtime without touching the standard examples.
+    from machine_sow.planning.layout_dialog import LayoutComparisonDialog
+    from machine_sow.planning.layout_options import compare_layouts
+    from machine_sow.planning.trial_dialog import TrialDesignDialog
+
+    window.project = p
+    window.selected_uid = a.uid
+    window.refresh()
+    comparison = compare_layouts(p, a.uid)
+    choices = LayoutComparisonDialog(p, comparison, window)
+    assert choices.selected_option.plots >= 40
+    choices.reject()
+    trial_file = target / "trial.csv"
+    trial_file.write_text("材料编号,材料名称\nCK,对照\n001,示例甲\n002,示例乙\n", encoding="utf-8-sig")
+    dialog = TrialDesignDialog(window)
+    dialog.load_source(trial_file)
+    dialog.set_site(a.uid, "甲点")
+    dialog.set_site(b.uid, "乙点")
+    dialog.set_control(2, 1)
+    dialog.set_missing(b.uid, 4)
+    if not dialog.preview():
+        raise ValueError(dialog.status.text())
+    designed = dialog.plan.project
+    dialog.reject()
+    export_workbook(designed, target / "trial.xlsx")
+    with closing(load_workbook(target / "trial.xlsx", read_only=True)) as workbook:
+        sheet = workbook["田间试验设计"]
+        records = sheet.values
+        columns = next(records)
+        rows = [dict(zip(columns, record)) for record in records]
+        assert len(workbook.sheetnames) == 10 and len(rows) == 12
+        assert sum(r["安排状态"] == "缺种预留" for r in rows) == 2
+        assert sum(r["区组内位置"] == 1 and r["对照"] == "是" for r in rows) == 4
     return {
+        "layout_candidates_tested": comparison.tested,
+        "trial_positions": len(rows),
         "rectangular_workbook_verified": True,
         "version": __version__,
         "frozen": bool(getattr(sys, "frozen", False)),

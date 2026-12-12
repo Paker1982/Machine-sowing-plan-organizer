@@ -1,5 +1,4 @@
 from pathlib import Path
-import json
 
 import pytest
 from PySide6.QtCore import Qt,QPointF
