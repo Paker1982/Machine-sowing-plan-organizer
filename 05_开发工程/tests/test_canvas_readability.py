@@ -1,7 +1,8 @@
 """Regression checks for the editor's display-space overlays and plot labels."""
 
 import pytest
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QMouseEvent
 from PySide6.QtTest import QTest
 from shapely import box
 from shapely.affinity import rotate
@@ -132,9 +133,18 @@ def test_scale_bar_tracks_metric_view_and_hides_for_uncalibrated_image(canvas, q
         assert bar.pixels == pytest.approx(bar.length_m * canvas.transform().m11())
     qapp.processEvents()
     view = canvas.viewport()
-    QTest.mouseMove(view, view.mapFrom(canvas, bar.geometry().center()))
+    # On Cocoa, QTest.mouseMove(QWidget) warps the system cursor asynchronously.
+    # It produces no event at all if the pointer is already on the target pixel.
+    def move_to(point):
+        event = QMouseEvent(
+            QEvent.MouseMove, QPointF(point), QPointF(view.mapToGlobal(point)),
+            Qt.NoButton, Qt.NoButton, Qt.NoModifier,
+        )
+        qapp.sendEvent(view, event)
+
+    move_to(view.mapFrom(canvas, bar.geometry().center()))
     assert not bar.isVisible()
-    QTest.mouseMove(view, view.rect().center())
+    move_to(view.rect().center())
     assert bar.isVisible()
     canvas.refresh(Project(image={"path": "raw.png"}, scale_ready=False))
     assert not bar.isVisible()
