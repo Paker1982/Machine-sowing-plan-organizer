@@ -5,7 +5,7 @@ import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QFontDatabase, QImage, QKeySequence, QPainter, QRawFont, QWheelEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
+from PySide6.QtWidgets import QDialog, QMessageBox
 from shapely.geometry import box
 
 from machine_sow.planning import app as app_module
@@ -45,7 +45,8 @@ def test_platform_undo_and_redo_shortcuts_change_the_project(mac_window, qtbot):
     # QTest sends Qt events; Cocoa's native menu consumes real OS key events.
     # Exercise the Qt shortcut dispatch with these same actions and bindings.
     mac_window.menuBar().setNativeMenuBar(False)
-    QApplication.setActiveWindow(mac_window)
+    mac_window.windowHandle().requestActivate()
+    qtbot.waitUntil(mac_window.isActiveWindow)
     mac_window.canvas.setFocus()
     mac_window.project.name = "修改前"
     mac_window.checkpoint()

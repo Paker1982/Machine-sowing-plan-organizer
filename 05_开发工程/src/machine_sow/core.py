@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
 from typing import Dict, List, Tuple, Union
 
 Corner = Tuple[str, str]
@@ -74,10 +75,12 @@ def validate_port_count(port_count: int) -> int:
     return port_count
 
 
+def _pass_rows(length: int, forward: bool) -> range:
+    return range(length) if forward else range(length - 1, -1, -1)
+
+
 def row_sequence(length: int, start_vertical: str, pass_index_zero_based: int = 0) -> List[int]:
-    if _moving_down_for_pass(start_vertical, pass_index_zero_based):
-        return list(range(length))
-    return list(range(length - 1, -1, -1))
+    return list(_pass_rows(length, _moving_down_for_pass(start_vertical, pass_index_zero_based)))
 
 
 def generate_field_numbers(
@@ -128,6 +131,21 @@ def _moving_down_for_pass(start_vertical: str, pass_index_zero_based: int) -> bo
     return (start_vertical == "top") == (pass_index_zero_based % 2 == 0)
 
 
+def iter_machine_passes(
+    length: int, width: int, start: Corner, port_count: int,
+) -> Iterator[tuple[int, bool, range, list[int]]]:
+    """Yield pass number, direction, row indices and columns in physical port order.
+
+    Both planners provide a validated rectangle and normalized start. Include
+    virtual columns so an incomplete last pass never shifts the physical ports.
+    """
+    vertical, horizontal = start
+    for index in range((width + port_count - 1) // port_count):
+        forward = _moving_down_for_pass(vertical, index)
+        columns = pass_virtual_columns(width, horizontal, index + 1, port_count)
+        yield index + 1, forward, _pass_rows(length, forward), sorted(columns, reverse=forward)
+
+
 def generate_machine_numbers(
     length: int,
     width: int,
@@ -136,29 +154,13 @@ def generate_machine_numbers(
 ) -> List[List[str]]:
     validate_dimensions(length, width)
     port_count = validate_port_count(port_count)
-    start_vertical, start_horizontal = normalize_corner(machine_start)
-
+    start = normalize_corner(machine_start)
     matrix = [["" for _ in range(width)] for _ in range(length)]
-    total_passes = (width + port_count - 1) // port_count
-
-    for pass_number in range(1, total_passes + 1):
-        pass_index = pass_number - 1
-        rows = row_sequence(length, start_vertical, pass_index)
-        moving_down = _moving_down_for_pass(start_vertical, pass_index)
-
-        virtual_cols = pass_virtual_columns(width, start_horizontal, pass_number, port_count)
-        actual_cols = [col for col in virtual_cols if 0 <= col < width]
-        if not actual_cols:
-            continue
-
-        ordered_cols = sorted(virtual_cols, reverse=moving_down)
-        port_by_col = {col: port_index + 1 for port_index, col in enumerate(ordered_cols)}
-
-        for within_pass_id, row_index in enumerate(rows, start=1):
-            for col_index in actual_cols:
-                port_id = port_by_col[col_index]
-                matrix[row_index][col_index] = f"{pass_number}-{port_id}-{within_pass_id}"
-
+    for pass_id, _, rows, columns in iter_machine_passes(length, width, start, port_count):
+        ports = [(port, col) for port, col in enumerate(columns, start=1) if 0 <= col < width]
+        for within, row in enumerate(rows, start=1):
+            for port, col in ports:
+                matrix[row][col] = f"{pass_id}-{port}-{within}"
     return matrix
 
 

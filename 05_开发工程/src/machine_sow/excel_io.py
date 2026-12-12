@@ -12,6 +12,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 from . import __version__
 from .layout import build_user_master_layout
 from .plan import PlanResult
+from .planning.output import atomic_output, check_cell, check_sheet_size
 
 HEADER_FILL = PatternFill("solid", fgColor="1F4E78")
 HEADER_FONT = Font(name="Microsoft YaHei", color="FFFFFF", bold=True, size=11)
@@ -21,8 +22,13 @@ THIN_SIDE = Side(style="thin", color="D9D9D9")
 THIN_BORDER = Border(left=THIN_SIDE, right=THIN_SIDE, top=THIN_SIDE, bottom=THIN_SIDE)
 
 
-def save_workbook(result: PlanResult, out_prefix: str | Path) -> Path:
+def save_workbook(result: PlanResult, out_prefix: str | Path, *, material_source: str | Path | None = None) -> Path:
     output_path = _output_path(out_prefix)
+    if material_source is not None:
+        source = Path(material_source)
+        if (output_path.resolve() == source.resolve()
+                or (output_path.exists() and source.exists() and output_path.samefile(source))):
+            raise ValueError("输出工作簿不能覆盖原材料清单，请另选文件名。")
     wb = Workbook()
 
     ws = wb.active
@@ -40,7 +46,8 @@ def save_workbook(result: PlanResult, out_prefix: str | Path) -> Path:
 
     auto_format_workbook(wb)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    wb.save(output_path)
+    with atomic_output(output_path) as pending:
+        wb.save(pending)
     return output_path
 
 
@@ -70,16 +77,17 @@ def write_parameter_sheet(ws: Worksheet, result: PlanResult) -> None:
         ("空位数量", empty_count),
     ]
     for row in rows:
-        ws.append(row)
+        ws.append([check_cell(value, ws.title) for value in row])
 
 
 def write_matrix_sheet(ws: Worksheet, matrix: list[list[object]], text_cells: bool = False) -> None:
     if not matrix:
         return
     width = len(matrix[0])
+    check_sheet_size(ws.title, len(matrix) + 1, width + 1)
     ws.append(["行\\列"] + list(range(1, width + 1)))
     for row_number, row in enumerate(matrix, start=1):
-        ws.append([row_number] + ["" if _is_missing(value) else value for value in row])
+        ws.append([row_number] + ["" if _is_missing(value) else check_cell(value, ws.title) for value in row])
     if text_cells:
         for row in ws.iter_rows(min_row=2, min_col=2):
             for cell in row:
@@ -88,9 +96,10 @@ def write_matrix_sheet(ws: Worksheet, matrix: list[list[object]], text_cells: bo
 
 def write_table_sheet(ws: Worksheet, df: pd.DataFrame, text_columns: Iterable[str] | None = None) -> None:
     text_columns = set(text_columns or [])
-    ws.append(list(df.columns))
+    check_sheet_size(ws.title, len(df) + 1, len(df.columns))
+    ws.append([check_cell(value, ws.title) for value in df.columns])
     for values in df.itertuples(index=False, name=None):
-        ws.append(["" if _is_missing(value) else value for value in values])
+        ws.append(["" if _is_missing(value) else check_cell(value, ws.title) for value in values])
 
     for col_index, column_name in enumerate(df.columns, start=1):
         if column_name in text_columns:
@@ -106,7 +115,7 @@ def write_check_report_sheet(ws: Worksheet, result: PlanResult) -> None:
         ws.append(list(record.values()))
 
     ws.append([])
-    detail_columns = ["问题类型", "原始行号", "field_id", "material_name", "处理方式"]
+    detail_columns = ["问题类型", "材料序号（不含表头和空行）", "field_id", "material_name", "处理方式"]
     ws.append(["详细问题表"])
     ws.append(detail_columns)
     for record in result.unassigned_df.to_dict("records"):
@@ -150,6 +159,9 @@ def _build_check_summary(result: PlanResult) -> pd.DataFrame:
 def _style_sheet(ws: Worksheet) -> None:
     for row in ws.iter_rows():
         for cell in row:
+            # The nine legacy sheets contain literal data only.
+            if cell.data_type in ("f", "e"):
+                cell.data_type = "s"
             cell.font = BODY_FONT
             cell.alignment = CENTER
             cell.border = THIN_BORDER

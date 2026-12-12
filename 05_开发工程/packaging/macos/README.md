@@ -33,6 +33,6 @@ export MACHINE_SOW_PYTHON="$PWD/local/macos-env/bin/python"
 '05_开发工程/packaging/macos/build.sh' --python "$PWD/local/macos-env/bin/python" --output-root "$PWD/local/macos-build"
 ```
 
-构建脚本核对架构、版本和依赖，生成 `dist/<时间>/机播方案整理软件_V0.4.1_macOS_arm64.app`，校验临时签名，并运行冻结包自检。每次运行的构建日志和验收输出保存在指定输出目录的 `evidence` 子目录。
+当前开发树的构建脚本核对架构、版本、实际源码目录和依赖，生成 `dist/<时间>/机播方案整理软件_V0.4.1_macOS_arm64.app`，校验临时签名，并运行冻结包自检。自检包含矩形九表导出及文本回读。通过后，同目录会生成 `Machine-sow-v<版本>-macOS-arm64.zip` 及其 `.sha256` 文件。对外交付前仍需另行解压 ZIP 并复验。每次运行的构建日志和验收输出保存在指定输出目录的 `evidence` 子目录。
 
 V0.3.1 的早期 Mac 适配和 V0.4.0 的四步界面发布资料可分别查阅。[V0.3.1 Mac 适配记录](../../docs/release-notes/V0.3.1_Mac适配_20261008.md) · [V0.4.0 发行页](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.4.0)

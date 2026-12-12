@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 import pandas as pd
 
 from .models import CheckIssue
+from .planning.material_matching import index_targets, match_number, validate_mapping
 
 UNASSIGNED_COLUMNS = [
     "material_original_index",
@@ -22,6 +24,7 @@ UNASSIGNED_COLUMNS = [
 
 def read_material_file(path: str | Path) -> pd.DataFrame:
     from .planning.materials import read_source
+
     columns, rows, _ = read_source(path)
     return pd.DataFrame([r["fields"] for r in rows], columns=columns)
 
@@ -32,41 +35,7 @@ def attach_materials_sequential(
     material_name_col: str,
     empty_label: str = "空位",
 ) -> tuple[pd.DataFrame, pd.DataFrame, list[CheckIssue]]:
-    _ensure_columns(material_df, [material_name_col])
-
-    updated = layout_df.copy(deep=True)
-    unassigned_rows: list[dict[str, Any]] = []
-    issues: list[CheckIssue] = []
-    capacity = len(updated)
-    ordered_layout_indexes = updated.sort_values("field_id").index.tolist()
-
-    for material_index, layout_index in enumerate(ordered_layout_indexes[: len(material_df)]):
-        if material_index >= capacity:
-            break
-        payload = _material_payload(material_df.iloc[material_index], material_index + 1, material_name_col)
-        _assign_payload(updated, layout_index, payload, "normal")
-
-    empty_count = max(capacity - len(material_df), 0)
-    if empty_count:
-        for layout_index in ordered_layout_indexes[len(material_df) :]:
-            _mark_empty(updated, layout_index, empty_label)
-        issues.append(CheckIssue("empty_no_material", empty_count, f"材料数量少于地块容量，产生 {empty_count} 个空位。"))
-
-    extra_count = max(len(material_df) - capacity, 0)
-    if extra_count:
-        for material_index in range(capacity, len(material_df)):
-            unassigned_rows.append(
-                _unassigned_row(
-                    material_df.iloc[material_index],
-                    material_index + 1,
-                    material_name_col,
-                    raw_field_id=pd.NA,
-                    reason="unassigned_over_capacity",
-                )
-            )
-        issues.append(CheckIssue("unassigned_over_capacity", extra_count, f"材料数量超过地块容量，{extra_count} 条未安排。"))
-
-    return updated, _unassigned_df(unassigned_rows), issues
+    return _attach_materials(layout_df, material_df, material_name_col, empty_label)
 
 
 def attach_materials_by_field_id(
@@ -76,64 +45,66 @@ def attach_materials_by_field_id(
     material_name_col: str,
     empty_label: str = "空位",
 ) -> tuple[pd.DataFrame, pd.DataFrame, list[CheckIssue]]:
-    _ensure_columns(material_df, [field_id_col, material_name_col])
+    if not field_id_col:
+        raise ValueError("请指定田间编号列。")
+    return _attach_materials(layout_df, material_df, material_name_col, empty_label, field_id_col)
 
-    updated = layout_df.copy(deep=True)
-    capacity = len(updated)
-    layout_index_by_field = {int(field_id): idx for idx, field_id in updated["field_id"].items()}
-    assigned_fields: set[int] = set()
-    unassigned_rows: list[dict[str, Any]] = []
+
+def _attach_materials(
+    layout_df: pd.DataFrame,
+    material_df: pd.DataFrame,
+    name_column: str,
+    empty_label: str,
+    number_column: str = "",
+) -> tuple[pd.DataFrame, pd.DataFrame, list[CheckIssue]]:
+    validate_mapping(material_df.columns, name_column, number=number_column)
+    targets = index_targets((number, position) for position, number in enumerate(layout_df["field_id"]))
+    ordered = [targets[n] for n in sorted(targets)] if not number_column else []
+    assigned = {}
+    unassigned = []
     counters: Counter[str] = Counter()
 
-    for original_index, (_, row) in enumerate(material_df.iterrows(), start=1):
-        raw_field_id = row[field_id_col]
-        parse_reason, field_id = _parse_field_id(raw_field_id)
-        if parse_reason:
-            counters[parse_reason] += 1
-            unassigned_rows.append(
-                _unassigned_row(row, original_index, material_name_col, raw_field_id=raw_field_id, reason=parse_reason)
-            )
-            continue
-        assert field_id is not None
-        if field_id not in layout_index_by_field:
-            counters["field_id_out_of_range"] += 1
-            unassigned_rows.append(
-                _unassigned_row(row, original_index, material_name_col, raw_field_id=raw_field_id, reason="field_id_out_of_range")
-            )
-            continue
-        if field_id in assigned_fields:
-            counters["duplicate_field_id"] += 1
-            unassigned_rows.append(
-                _unassigned_row(row, original_index, material_name_col, raw_field_id=raw_field_id, reason="duplicate_field_id")
-            )
-            continue
+    # iterrows() can coerce large integer IDs to floats when another column
+    # contains a decimal. Preserve each column's scalar values independently.
+    for index, values in enumerate(material_df.itertuples(index=False, name=None)):
+        row = dict(zip(material_df.columns, values))
+        payload = _material_payload(row, index + 1, name_column)
+        if payload["material_name"] is pd.NA:
+            raise ValueError(f"第 {index + 1} 条材料缺少材料名称，请明确填写名称或预留标记。")
 
-        assigned_fields.add(field_id)
-        payload = _material_payload(row, original_index, material_name_col)
-        _assign_payload(updated, layout_index_by_field[field_id], payload, "normal")
+        raw = pd.NA
+        if number_column:
+            raw = _clean_value(row[number_column])
+            text = "" if raw is pd.NA else str(raw)
+            target, reason = match_number(text, targets, assigned, allow_decimal=True)
+        elif index < len(ordered):
+            target, reason = ordered[index], None
+        else:
+            target, reason = None, "unassigned_over_capacity"
+        if reason:
+            counters[reason] += 1
+            unassigned.append({**payload, "field_id": raw, "reason": reason})
+        else:
+            assigned[target] = {**payload, "status": "normal"}
 
-    empty_count = capacity - len(assigned_fields)
-    if empty_count:
-        for field_id, layout_index in layout_index_by_field.items():
-            if field_id not in assigned_fields:
-                _mark_empty(updated, layout_index, empty_label)
-        counters["empty_no_material"] += empty_count
-
-    issues = [_issue_from_count(issue_type, count) for issue_type, count in counters.items() if count]
-    return updated, _unassigned_df(unassigned_rows), issues
+    # Write all material columns in physical row order, including empty plots.
+    # This clears obsolete IDs and notes on replacement, even with reused index labels.
+    empty = {key: pd.NA for key in UNASSIGNED_COLUMNS if key not in ("field_id", "reason")}
+    empty.update(material_name=empty_label, status="empty_no_material")
+    updated = layout_df.copy(deep=True)
+    records = [assigned.get(i, empty) for i in range(len(updated))]
+    for column in empty:
+        updated[column] = pd.array([row[column] for row in records], dtype=object)
+    counters["empty_no_material"] = len(updated) - len(assigned)
+    issues = [_issue_from_count(key, count) for key, count in counters.items() if count]
+    return updated, _unassigned_df(unassigned), issues
 
 
 def build_unassigned_materials(rows: Iterable[dict[str, Any]]) -> pd.DataFrame:
     return _unassigned_df(list(rows))
 
 
-def _ensure_columns(df: pd.DataFrame, required_columns: list[str]) -> None:
-    missing = [column for column in required_columns if column not in df.columns]
-    if missing:
-        raise ValueError(f"材料清单缺少必要列：{', '.join(missing)}")
-
-
-def _material_payload(row: pd.Series, original_index: int, material_name_col: str) -> dict[str, Any]:
+def _material_payload(row: dict[str, Any], original_index: int, material_name_col: str) -> dict[str, Any]:
     return {
         "material_original_index": original_index,
         "material_id": _first_existing_value(row, ["material_id", "材料编号", "材料ID"]),
@@ -144,44 +115,13 @@ def _material_payload(row: pd.Series, original_index: int, material_name_col: st
     }
 
 
-def _assign_payload(updated: pd.DataFrame, layout_index: int, payload: dict[str, Any], status: str) -> None:
-    for column, value in payload.items():
-        updated.at[layout_index, column] = value
-    updated.at[layout_index, "status"] = status
-
-
-def _mark_empty(updated: pd.DataFrame, layout_index: int, empty_label: str) -> None:
-    updated.at[layout_index, "material_name"] = empty_label
-    updated.at[layout_index, "status"] = "empty_no_material"
-
-
-def _unassigned_row(
-    row: pd.Series,
-    original_index: int,
-    material_name_col: str,
-    raw_field_id: Any,
-    reason: str,
-) -> dict[str, Any]:
-    payload = _material_payload(row, original_index, material_name_col)
-    return {
-        "material_original_index": payload["material_original_index"],
-        "field_id": _clean_value(raw_field_id),
-        "material_id": payload["material_id"],
-        "material_name": payload["material_name"],
-        "material_group": payload["material_group"],
-        "tester": payload["tester"],
-        "reason": reason,
-        "note": payload["note"],
-    }
-
-
 def _unassigned_df(rows: list[dict[str, Any]]) -> pd.DataFrame:
-    return pd.DataFrame(rows, columns=UNASSIGNED_COLUMNS)
+    return pd.DataFrame(rows, columns=UNASSIGNED_COLUMNS, dtype=object)
 
 
-def _first_existing_value(row: pd.Series, columns: list[str]) -> Any:
+def _first_existing_value(row: dict[str, Any], columns: list[str]) -> Any:
     for column in columns:
-        if column in row.index:
+        if column in row:
             return _clean_value(row.get(column))
     return pd.NA
 
@@ -202,36 +142,6 @@ def _is_missing(value: Any) -> bool:
         return bool(pd.isna(value))
     except TypeError:
         return False
-
-
-def _parse_field_id(value: Any) -> tuple[str | None, int | None]:
-    if _is_missing(value):
-        return "missing_field_id", None
-
-    if isinstance(value, str):
-        text = value.strip()
-        if not text:
-            return "missing_field_id", None
-        try:
-            return None, int(text)
-        except ValueError:
-            try:
-                numeric = float(text)
-            except ValueError:
-                return "invalid_field_id", None
-            if numeric.is_integer():
-                return None, int(numeric)
-            return "invalid_field_id", None
-
-    if isinstance(value, float):
-        if value.is_integer():
-            return None, int(value)
-        return "invalid_field_id", None
-
-    try:
-        return None, int(value)
-    except (TypeError, ValueError):
-        return "invalid_field_id", None
 
 
 def _issue_from_count(issue_type: str, count: int) -> CheckIssue:

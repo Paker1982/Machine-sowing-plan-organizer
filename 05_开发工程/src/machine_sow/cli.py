@@ -64,7 +64,7 @@ def main() -> None:
         material_name_col=material_name_col,
         empty_label=args.empty_label,
     )
-    output_path = save_workbook(result, Path(args.out_prefix))
+    output_path = save_workbook(result, Path(args.out_prefix), material_source=args.material_file)
 
     print("生成完成。")
     print(f"输出文件：{output_path.resolve()}")

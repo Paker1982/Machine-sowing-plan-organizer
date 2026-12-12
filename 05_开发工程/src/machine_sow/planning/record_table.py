@@ -69,6 +69,15 @@ class RecordTable(QTableView):
         if row >= 0 and column >= 0:
             selection_model.setCurrentIndex(self.rows.index(row, column), QItemSelectionModel.NoUpdate)
 
+    def selectRow(self, row):
+        """Select exactly one plot even when the table tab is hidden on macOS."""
+        index = self.rows.index(row, 0)
+        if not index.isValid():
+            return
+        selection = self.selectionModel()
+        selection.setCurrentIndex(index, QItemSelectionModel.NoUpdate)
+        selection.select(index, QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows)
+
     # These read accessors are also used by the existing desktop acceptance tools.
     def rowCount(self):
         return self.rows.rowCount()

@@ -1,59 +1,68 @@
-"""Background task runner shared by long-running window commands."""
+"""Single cancellable background operation with a GUI-thread completion step."""
+
 from __future__ import annotations
 
 import threading
 
-from PySide6.QtCore import Qt,QObject,Signal,Slot,QThread
+from PySide6.QtCore import Qt, QThread, Slot
 from PySide6.QtWidgets import QProgressDialog
 
+from .geometry import Cancelled
 
-class Worker(QObject):
-    completed=Signal(object)
-    failed=Signal(str)
-    finished=Signal()
-    def __init__(self,function):
-        super().__init__();self.function=function;self.cancelled=threading.Event()
+
+class Worker(QThread):
+    """A one-shot function. Read its outcome only once finished has been delivered."""
+
+    def __init__(self, function, parent):
+        super().__init__(parent)
+        self.function = function
+        self.cancelled = threading.Event()
+        self.result = None
+        self.error = None
+
     def run(self):
-        try:self.completed.emit(self.function(self.cancelled.is_set))
-        except Exception as exc:self.failed.emit(str(exc))
-        finally:self.finished.emit()
+        try:
+            self.result = self.function(self.cancelled.is_set)
+        except Cancelled as exc:
+            if not self.cancelled.is_set():
+                self.error = str(exc)
+        except Exception as exc:
+            self.error = str(exc) or type(exc).__name__
 
 
 class TaskRunnerMixin:
-    """Runs one cancellable worker at a time and reports back on the GUI thread."""
-
-    def run_task(self,title,function,done):
-        if self.thread:self.error("已有任务正在执行。");return
-        self._task_done=done;self._task_result=None;self._task_error=None;self._task_completed=False
-        self.progress=QProgressDialog(title,"取消",0,0,self);self.progress.setWindowModality(Qt.WindowModal);self.progress.setMinimumDuration(0)
-        self.thread=QThread(self);self.worker=Worker(function);self.worker.moveToThread(self.thread)
+    def run_task(self, title, function, done):
+        if self.thread:
+            self.error("已有任务正在执行。")
+            return
+        self._task_done = done
+        self.progress = QProgressDialog(title, "取消", 0, 0, self)
+        self.progress.setWindowModality(Qt.WindowModal)
+        self.progress.setMinimumDuration(0)
+        self.thread = self.worker = Worker(function, self)
         self.progress.canceled.connect(self.worker.cancelled.set)
-        # A plain Python closure can run in the emitting worker thread. Receive
-        # results on this GUI QObject, and wait for cleanup before showing dialogs.
-        self.worker.completed.connect(self.task_completed,Qt.QueuedConnection)
-        self.worker.failed.connect(self.task_failed,Qt.QueuedConnection)
-        self.worker.finished.connect(self.thread.quit)
-        self.worker.finished.connect(self.worker.deleteLater);self.thread.finished.connect(self.finish_task)
-        self.thread.started.connect(self.worker.run);self.thread.start()
-
-    @Slot(object)
-    def task_completed(self,result):
-        self._task_result=result;self._task_completed=True
-
-    @Slot(str)
-    def task_failed(self,message):
-        self._task_error=message
+        # One queued notification carries success, cancellation or failure.
+        # Separate result and thread-exit signals can arrive out of order.
+        self.thread.finished.connect(self.finish_task, Qt.QueuedConnection)
+        self.thread.start()
 
     @Slot()
     def finish_task(self):
-        done,result,error,completed=self._task_done,self._task_result,self._task_error,self._task_completed
-        # Closing the progress dialog may itself emit canceled. Read the user's
-        # decision before closing it or applying an already queued worker result.
-        cancelled = self.worker.cancelled.is_set()
-        if self.progress:self.progress.close();self.progress.deleteLater();self.progress=None
-        self.thread.deleteLater();self.thread=None;self.worker=None
-        self._task_done=None;self._task_result=None;self._task_error=None;self._task_completed=False
-        if error is not None:self.error(error)
-        elif completed and not cancelled:
-            try:done(result)
-            except Exception as exc:self.error(exc)
+        worker = self.worker
+        # Closing the progress dialog may itself emit canceled.
+        cancelled = worker.cancelled.is_set()
+        self.progress.close()
+        self.progress.deleteLater()
+        self.progress = None
+        try:
+            if worker.error is not None:
+                self.error(worker.error)
+            elif not cancelled:
+                self._task_done(worker.result)
+        except Exception as exc:
+            self.error(exc)
+        finally:
+            # Modal dialogs may re-enter the event loop. Don't expose a free
+            # task slot until the current layout/export is completely applied.
+            worker.deleteLater()
+            self._task_done = self.worker = self.thread = None

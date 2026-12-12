@@ -19,26 +19,8 @@ done
 [[ "$PYTHON_BIN" == /* && -x "$PYTHON_BIN" && "$OUTPUT_ROOT" == /* ]] || { usage >&2; exit 2; }
 export PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
 unset PYTHONPATH
-"$PYTHON_BIN" - "$SOURCE_DIR" <<'PY'
-import importlib.metadata as metadata
-import platform
-from pathlib import Path
-import sys
-import tomllib
-
-assert sys.platform == "darwin", "This build must run on macOS."
-assert platform.machine() == "arm64", "Use an Apple Silicon arm64 Python environment."
-assert sys.version_info >= (3, 11), "Python 3.11+ is required."
-assert sys.prefix != sys.base_prefix, "Use an isolated virtual environment."
-config = tomllib.loads((Path(sys.argv[1]) / "pyproject.toml").read_text(encoding="utf-8"))
-expected = config["project"]
-assert metadata.version("machine-sow") == expected["version"]
-for pinned in expected["dependencies"] + expected["optional-dependencies"]["build"]:
-    package, version = pinned.split("==")
-    actual = metadata.version(package)
-    assert actual == version, (package, actual, version)
-print("Verified macOS arm64 environment and project-pinned dependencies.")
-PY
+VERSION="$("$PYTHON_BIN" -I -B "$SOURCE_DIR/packaging/check_environment.py" macos)"
+printf 'Verified macOS arm64 checkout and project dependencies (v%s).\n' "$VERSION"
 mkdir -p -- "$OUTPUT_ROOT"
 OUTPUT_ROOT="$(cd -- "$OUTPUT_ROOT" && pwd -P)"
 case "$OUTPUT_ROOT/" in
@@ -82,8 +64,16 @@ with (evidence / "frozen-self-test.log").open("w", encoding="utf-8") as log:
     subprocess.run([str(exe), "--self-test", str(acceptance)], stdout=log, stderr=subprocess.STDOUT,
                    check=True, timeout=180)
 acceptance_report = json.loads((acceptance / "self-test.json").read_text(encoding="utf-8"))
-assert acceptance_report["result"] == "PASS" and acceptance_report["frozen"], acceptance_report
+if (acceptance_report["result"] != "PASS" or not acceptance_report["frozen"]
+        or acceptance_report["version"] != version):
+    raise RuntimeError(acceptance_report)
+archive = root / f"Machine-sow-v{version}-macOS-arm64.zip"
+subprocess.run(["/usr/bin/ditto", "-c", "-k", "--keepParent", "--norsrc", str(app), str(archive)], check=True)
+with archive.open("rb") as stream:
+    digest = hashlib.file_digest(stream, "sha256").hexdigest()
+archive.with_suffix(".zip.sha256").write_text(f"{digest}  {archive.name}\n", encoding="ascii")
 report = {
+    "archive": archive.name, "sha256": digest,
     "app": str(app), "executable": str(exe), "source": str(source),
     "version": version, "architecture": platform.machine(),
     "python": sys.version, "pyinstaller": metadata.version("pyinstaller"),

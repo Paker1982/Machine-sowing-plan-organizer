@@ -12,20 +12,12 @@ if (-not $SkipInstall) {
     & $Python -m pip install --no-build-isolation -e "${RepoRoot}[dev,build]"
     if ($LASTEXITCODE -ne 0) { throw "依赖安装失败。" }
 }
-$RuntimeCheck = @'
-import struct,sys
-from importlib.metadata import version
-assert sys.version_info[:2] == (3,11) and struct.calcsize("P") == 8
-for package, expected in {"machine-sow":"0.4.1","PySide6":"6.8.3","shapely":"2.1.2","pyproj":"3.7.2","rasterio":"1.4.3","affine":"2.4.0"}.items():
-    assert version(package) == expected, (package,version(package))
-print("Native runtime versions verified")
-'@
-$RuntimeCheck | & $Python -
-if ($LASTEXITCODE -ne 0) { throw "构建环境版本不匹配。" }
+$Version = & $Python -I -B (Join-Path $RepoRoot "packaging/check_environment.py") windows
+if ($LASTEXITCODE -ne 0) { throw "请检查构建环境、安装版本及源码路径。" }
 $Stamp = Get-Date -Format "yyyyMMdd_HHmmss"
 $BuildRoot = Join-Path $RepoRoot "build/native-$Stamp"
 $DistRoot = Join-Path $RepoRoot "dist/native-$Stamp"
-$ReleaseName = "机播方案整理软件_V0.4.1_Windows_x64"
+$ReleaseName = "机播方案整理软件_V${Version}_Windows_x64"
 $ReleaseDir = Join-Path $DistRoot $ReleaseName
 New-Item -ItemType Directory -Path $BuildRoot,$DistRoot -Force | Out-Null
 & $Python -m PyInstaller --noconfirm --clean --workpath $BuildRoot --distpath $DistRoot (Join-Path $PSScriptRoot "machine_sow.spec")
@@ -40,11 +32,12 @@ if (-not $Frozen.WaitForExit(180000)) {
 }
 if ($Frozen.ExitCode -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $Acceptance "self-test.json"))) { throw "冻结包验收失败，请查看 $Acceptance" }
 $Report = Get-Content -LiteralPath (Join-Path $Acceptance "self-test.json") -Raw -Encoding utf8 | ConvertFrom-Json
-if ($Report.result -ne "PASS" -or -not $Report.frozen) { throw "冻结包验收报告不通过。" }
+if ($Report.result -ne "PASS" -or -not $Report.frozen -or $Report.version -ne $Version) { throw "冻结包验收报告不通过。" }
 Get-ChildItem -LiteralPath $ReleaseDir -Filter direct_url.json -Recurse | Remove-Item -Force
-$ZipPath = Join-Path $DistRoot "$ReleaseName.zip"
+$ArchiveName = "Machine-sow-v${Version}-Windows-x64.zip"
+$ZipPath = Join-Path $DistRoot $ArchiveName
 Compress-Archive -LiteralPath $ReleaseDir -DestinationPath $ZipPath
 $Hash = (Get-FileHash -LiteralPath $ZipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-$HashPath = Join-Path $DistRoot "${ReleaseName}_SHA256.txt"
-Set-Content -LiteralPath $HashPath -Value "$Hash  $($ReleaseName).zip" -Encoding utf8
+$HashPath = "$ZipPath.sha256"
+Set-Content -LiteralPath $HashPath -Value "$Hash  $ArchiveName" -Encoding utf8
 [pscustomobject]@{ ReleaseDir=$ReleaseDir; ZipPath=$ZipPath; Hash=$Hash; Acceptance=$Acceptance } | ConvertTo-Json
