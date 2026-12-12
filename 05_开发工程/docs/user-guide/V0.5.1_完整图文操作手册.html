@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>田间机播规划软件 V0.5.1 完整图文操作手册</title>
+<style>
+:root{--forest:#173b34;--green:#106b58;--light:#e5f3ed;--line:#d6e2dd;--muted:#526d65;
+      font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+      color:var(--forest);background:#f4f7f6;line-height:1.8}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-padding-top:18px}
+body,h1,h2,h3,p,ol,ul,figure{margin:0}
+body{overflow-wrap:anywhere}
+a{color:var(--green);text-underline-offset:4px}
+a:hover{color:#073e34}
+button,input{font:inherit;color:inherit;border:1px solid #bfd3cb;background:white;border-radius:7px}
+button,.controls a{cursor:pointer;padding:4px 12px;white-space:nowrap}
+button:hover,.controls a:hover{background:var(--light)}
+:focus-visible{outline:3px solid #248772;outline-offset:2px}
+.skip{position:fixed;left:10px;top:-5rem;z-index:5;background:white;padding:8px 12px}
+.skip:focus{top:10px}
+.shell{display:grid;grid-template-columns:280px minmax(0,1fr);max-width:1400px;margin:auto}
+aside{position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;
+      padding:24px 16px 14px;z-index:2;background:#f4f7f6}
+.bar,.brand,.toc-title,.controls,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{font-size:17px;font-weight:650;padding-left:4px;color:var(--forest)}
+aside a,footer a,.controls a{text-decoration:none}
+#toggle{display:none;font-size:14px}
+nav{display:flex;flex-direction:column;min-height:0}
+.toc-title{margin:22px 6px 10px;font-size:14px;font-weight:600}
+#count,.eyebrow{font-size:13px;color:var(--green);font-weight:600}
+#search{padding:6px 11px;width:100%;font-size:15px}
+#chapters{padding:0 3px 14px;list-style:none;overflow-y:auto;margin-top:12px;
+          scrollbar-width:thin;scrollbar-color:#b6ccc2 transparent;overscroll-behavior:contain}
+#chapters a{display:flex;gap:10px;border-radius:7px;align-items:baseline;line-height:1.55}
+#chapters a:hover{background:#e9f2ee}
+.chapter{font-size:14px;color:#284a40;padding:8px 8px}
+.chapter b{color:#607971;font-size:13px;font-variant-numeric:tabular-nums;min-width:20px}
+li.active .chapter,li.active .chapter b{color:#095c4a;background:#dcefe6;font-weight:650}
+.sub{display:none}
+li.active .sub,.searching .sub{display:block;margin:4px 0 5px}
+.sub a{padding:5px 5px 5px 38px;color:#526d65;font-size:13px}
+#nothing{font-size:14px;padding:16px 0;color:var(--muted)}
+main{min-width:0;padding:22px 24px 40px 8px;outline:none}
+section,header{padding:clamp(20px,3.5vw,48px);background:white;border:1px solid var(--line);
+               border-radius:14px;margin-bottom:20px}
+header{background:linear-gradient(110deg,#e5f3ed,#f8fcfa);border-color:#c8ded3}
+h1{font-size:clamp(26px,3vw,36px);line-height:1.4;letter-spacing:-.02em;margin:10px 0}
+h2{display:flex;align-items:baseline;gap:14px;font-size:clamp(21px,2.3vw,28px);line-height:1.4;
+   padding-bottom:17px;border-bottom:1px solid var(--line);margin-bottom:22px}
+h2 b{background:#106b58;color:white;font-size:17px;line-height:1.5;border-radius:7px;padding:3px 9px;
+     font-variant-numeric:tabular-nums}
+h3{font-size:19px;color:#135c4b;margin:25px 0 10px;line-height:1.5}
+main p,main ol,main ul{margin:13px 0}
+main p,main li{color:#253e37;line-height:1.9}
+main ol,main ul{padding-inline-start:1.6em}
+main li{margin:.4em 0;padding-inline-start:.25em}
+main li::marker{color:var(--green);font-weight:650}
+strong{font-weight:650;color:#103f33}
+code{font-size:.92em;font-family:ui-monospace,Menlo,Consolas,monospace;background:#edf4f1;
+     color:#174c3f;padding:.09em .32em;border-radius:4px;white-space:pre-wrap}
+hr{border:0;border-top:1px solid var(--line);margin:24px 0}
+.table{overflow-x:auto;border:1px solid var(--line);border-radius:8px;margin:16px 0}
+table{border-spacing:0;width:100%;font-size:15px;line-height:1.65}
+th,td{padding:9px 12px;vertical-align:top;min-width:6em}
+th{background:#e9f4ee;color:#174b3e;font-weight:650}
+td{border-top:1px solid #e4ede9}
+tbody tr:nth-child(even){background:#f7faf9}
+.left{text-align:left}.center{text-align:center}.right{text-align:right}
+figure{margin:22px 0;text-align:center}
+.image{display:block;position:relative;cursor:zoom-in}
+.image img{display:block;margin:auto;max-width:100%;max-height:80vh;height:auto;object-fit:contain;
+           border:1px solid var(--line);border-radius:8px;box-shadow:0 3px 16px #10372e0c}
+li.check{list-style:none;margin-left:-1.1em} .check label{cursor:pointer} .check input{accent-color:var(--green);height:1em;width:1em}
+figcaption{margin-top:8px;color:var(--muted);font-size:14px;line-height:1.6}
+figcaption:after{content:"　·　点击放大";white-space:nowrap;color:var(--green)}
+footer{border-top:1px solid var(--line);margin-top:28px;padding-top:15px;font-size:14px}
+footer a:first-child{flex:none}footer a:last-child{text-align:right}
+dialog{border:0;border-radius:10px;padding:0;width:96vw;height:94vh;height:94dvh;
+       max-width:96vw;max-height:94vh;max-height:94dvh;color:var(--forest);overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#09251fbd}
+html:has(dialog[open]){overflow:hidden}
+.controls{padding:9px 14px;border-bottom:1px solid var(--line);font-size:14px;gap:6px}
+#caption{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-weight:600}
+#close{background:var(--green);color:white;border-color:var(--green)}
+#stage{background:#e8f0ed;overflow:auto;min-height:0;flex:1;display:flex;overscroll-behavior:contain}
+#large{margin:auto;display:block;flex:none;cursor:zoom-in;max-width:none}
+@media(max-width:860px){
+ html{scroll-padding-top:72px}.shell{display:block}
+ aside{height:auto;padding:10px 16px;border-bottom:1px solid var(--line)}
+ .js #toggle{display:block}
+ nav{max-height:70vh;max-height:70dvh}
+ #search{font-size:16px}#chapters a{font-size:15px}.chapter{padding:10px}
+ main{padding:12px}.toc-title{margin-top:12px}
+ section,header{padding:20px;margin-bottom:12px;border-radius:10px}
+ h2{gap:10px;margin-bottom:16px}h2 b{font-size:15px}
+ .image img{border-radius:4px}
+ .controls{flex-wrap:wrap;justify-content:flex-end;padding:8px}
+ #caption{flex-basis:100%;font-size:13px}
+ .controls button,.controls a{padding:4px 10px;min-height:36px}
+}
+@media(max-width:450px){
+ main{padding:8px}section,header{padding:16px}figure{margin:18px -6px}
+ figcaption{font-size:13px}th,td{padding:8px 9px}
+}
+@media print{
+ aside,footer,dialog,.skip,figcaption:after{display:none!important}
+ body,:root,.shell,main,section,header{display:block;background:white;padding:0;margin:0;border:0}
+ h2 b{background:white;color:var(--green);padding:0}
+ section{break-before:page}h1,h2,h3{break-after:avoid}
+ figure,tr{break-inside:avoid}.image img{max-height:72vh;box-shadow:none}
+ .table{overflow:visible}table{font-size:10pt}th,td{min-width:0;padding:4pt}
+}
+</style>
+</head>
+<body id="top">
+<a href="#main" class="skip">跳到正文</a>
+<div class="shell">
+<aside id="toc">
+<div class="bar">
+<a href="#top" class="brand" aria-label="手册首页">
+<svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
+<rect width="32" height="32" rx="8" fill="#106b58"/><circle cx="22" cy="9" r="4" fill="#f6ce79"/>
+<path d="M7 10l18 8M7 16l17 8M7 22l7 3" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+田间机播规划</a>
+<button type="button" id="toggle" aria-controls="navigation" aria-expanded="true">目录</button>
+</div>
+<nav id="navigation" aria-label="手册目录">
+<div class="toc-title">手册目录 <span id="count" aria-live="polite">26 章</span></div>
+<input id="search" type="search" placeholder="查找章节或小节" aria-label="查找章节或小节" autocomplete="off">
+<p id="nothing" hidden>未找到对应章节。请换个关键词。</p>
+<ol id="chapters"><li><a class="chapter" href="#ch-01"><b>01</b><span>准备软件与练习文件</span></a><div class="sub"><a href="#ch-01-1">选择一条练习路线</a><a href="#ch-01-2">保留原件，另做练习</a></div></li>
+<li><a class="chapter" href="#ch-02"><b>02</b><span>认识工作区，判断下一步</span></a></li>
+<li><a class="chapter" href="#ch-03"><b>03</b><span>快速建立一个矩形田块</span></a></li>
+<li><a class="chapter" href="#ch-04"><b>04</b><span>排列 A 区的 40 个小区</span></a></li>
+<li><a class="chapter" href="#ch-05"><b>05</b><span>导入已有顺序的材料清单</span></a></li>
+<li><a class="chapter" href="#ch-06"><b>06</b><span>核对首趟装种，再保存单点工程</span></a></li>
+<li><a class="chapter" href="#ch-07"><b>07</b><span>选择底图，先核对坐标</span></a></li>
+<li><a class="chapter" href="#ch-08"><b>08</b><span>用两点给普通图片定尺度</span></a></li>
+<li><a class="chapter" href="#ch-09"><b>09</b><span>用四个控制点配准图片</span></a></li>
+<li><a class="chapter" href="#ch-10"><b>10</b><span>画田界，再划分北区和南区</span></a></li>
+<li><a class="chapter" href="#ch-11"><b>11</b><span>给道路、地头和障碍物留位置</span></a></li>
+<li><a class="chapter" href="#ch-12"><b>12</b><span>设置行距、方向、走道和起点</span></a></li>
+<li><a class="chapter" href="#ch-13"><b>13</b><span>核对道路两侧的容量，处理重排</span></a><div class="sub"><a href="#ch-13-1">修改轮廓和参数，保留原布局供核对</a></div></li>
+<li><a class="chapter" href="#ch-14"><b>14</b><span>比较行向和偏移，减少空口</span></a></li>
+<li><a class="chapter" href="#ch-15"><b>15</b><span>用一张清单安排两个地点</span></a></li>
+<li><a class="chapter" href="#ch-16"><b>16</b><span>检查预览，确认对照和缺种位置</span></a></li>
+<li><a class="chapter" href="#ch-17"><b>17</b><span>按小区编号导入，处理替换和余料</span></a></li>
+<li><a class="chapter" href="#ch-18"><b>18</b><span>从材料查到小区，再定位地图</span></a></li>
+<li><a class="chapter" href="#ch-19"><b>19</b><span>分清播种、缺种和空口</span></a></li>
+<li><a class="chapter" href="#ch-20"><b>20</b><span>用历史大田工程复核 514 个小区</span></a><div class="sub"><a href="#ch-20-1">从影像重画一项计划</a><a href="#ch-20-2">用固定副本逐项核对</a></div></li>
+<li><a class="chapter" href="#ch-21"><b>21</b><span>保存工程、恢复备份和换机</span></a></li>
+<li><a class="chapter" href="#ch-22"><b>22</b><span>导出定稿，辨认完整的一套结果</span></a></li>
+<li><a class="chapter" href="#ch-23"><b>23</b><span>按用途核对九张或十张工作表</span></a><div class="sub"><a href="#ch-23-1">用济南第 28 号小区交叉核对</a></div></li>
+<li><a class="chapter" href="#ch-24"><b>24</b><span>只有行列数时使用原矩形机播模块</span></a></li>
+<li><a class="chapter" href="#ch-25"><b>25</b><span>排查常见问题，记住常用快捷键</span></a><div class="sub"><a href="#ch-25-1">Mac 常用快捷键</a></div></li>
+<li><a class="chapter" href="#ch-26"><b>26</b><span>现场交付核对表</span></a><div class="sub"><a href="#ch-26-1">一　田块与作业方向</a><a href="#ch-26-2">二　材料与试验位置</a><a href="#ch-26-3">三　保存与交付</a></div></li></ol>
+</nav>
+</aside>
+<main id="main" tabindex="-1">
+<header><span class="eyebrow">使用手册　·　共 26 章</span><h1>田间机播规划软件 V0.5.1 完整图文操作手册</h1>
+<p>Apple 芯片 Mac 版　2026 年 12 月 12 日</p>
+<figure><a class="image" href="assets/v051/home.png" aria-label="放大查看首页提供快速建田、载入底图、打开工程和双点示例"><img loading="lazy" decoding="async" src="assets/v051/home.png" width="2560" height="1600" alt="首页提供快速建田、载入底图、打开工程和双点示例"></a><figcaption>首页提供快速建田、载入底图、打开工程和双点示例</figcaption></figure>
+<p><strong>第一次使用</strong>　从第 3 章开始。填一块 20 米 × 10 米的矩形田，导入 40 份材料，核对第一趟的两个投种口。</p>
+<p><strong>手里有底图</strong>　从第 7 章开始。用练习图做标定，画出分区和道路，再检查小区有没有占用道路。</p>
+<p><strong>准备多点试验</strong>　点首页左下角的“体验双点示例”，从第 14 章开始。用同一张表安排两地、两次重复、固定对照和单点缺种。</p>
+<p><strong>准备交付</strong>　从第 21 章开始。另存工程，核对定稿文件和版本。第 26 章可单独打印，供负责材料和现场作业的人员共同核对。</p></header>
+<section id="ch-01"><h2><b>01</b><span>准备软件与练习文件</span></h2>
+<p>在 Finder 中将 Mac 版 ZIP 完整解压，打开“机播方案整理软件_V0.5.1_macOS_arm64.app”。如果手上已经是解压后的应用，双击即可。运行后核对标题或首页左上方的版本号，应为 <strong>V0.5.1</strong>。点窗口后，在屏幕顶部可见“项目”“编辑”“工具”“帮助”菜单。</p>
+<p>本手册的界面图均取自 V0.5.1 的 Mac 原生窗口。软件支持离线操作。Mac 试用包采用本地临时签名，未经 Apple 公证。若系统阻止启动，请先核对来源、版本与校验和。旧版下载包不含本手册中的全部功能。</p>
+<h3 id="ch-01-1">选择一条练习路线</h3>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col" class="left">已有资料</th><th scope="col" class="left">从这里开始</th><th scope="col" class="left">结果怎样核对</th></tr></thead><tbody><tr><td class="left">田块长宽和材料表</td><td class="left">第 3 至 6 章，快速建田</td><td class="left">40 个小区，80 条播种记录</td></tr><tr><td class="left">普通图片</td><td class="left">第 7 至 9 章，两点标定或控制点配准</td><td class="left">练习图约 20 米 × 12 米</td></tr><tr><td class="left">带坐标的田块影像</td><td class="left">第 10 至 13 章，画分区和道路</td><td class="left">两个分区各 20 个小区</td></tr><tr><td class="left">多地点材料清单</td><td class="left">第 14 至 18 章，先比较再设计</td><td class="left">32 个设计位置，30 个实播小区</td></tr><tr><td class="left">只有行数和列数</td><td class="left">第 24 章，原矩形机播模块</td><td class="left">40 个材料位置，九张工作表</td></tr></tbody></table></div>
+<h3 id="ch-01-2">保留原件，另做练习</h3>
+<p>从配套“示例文件”中复制需要的文件，放到可写入的练习目录。网上阅读时可以点各章中的文件名下载。应用 ZIP 只包含程序。双点示例内置在首页，材料清单另取。本手册第 20 章的大幅影像和固定历史工程单独保管，其他练习都可用轻量样例完成。</p>
+<p>新建项目时用年份、地点和田块命名。打开已有工程前，同时复制 SQLite 文件和同名“_附件”文件夹。建议将原始清单、工作工程、定稿结果分开保存，便于重排前后对照。</p>
+<p>正式建田前，先记下实测行长、行距、每小区行数、投种口数、机具行距、通道和地头宽度。规划图用于检查布局和装种安排，现场位置仍需实测核对。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-02">下一章　认识工作区，判断下一步 →</a></footer></section>
+<section id="ch-02"><h2><b>02</b><span>认识工作区，判断下一步</span></h2>
+<p>在首页点“体验双点示例”。左边显示鹤壁、济南两个分区，中间显示小区编号，右边自动展开“材料”。示例按两区模拟地点分组，图上的相邻位置没有实际地理含义。每次从首页进入都会生成新示例，保留修改需单独保存。</p>
+<figure><a class="image" href="assets/v051/map.png" aria-label="放大查看左栏选分区，中间看图或查表，右栏展开当前步骤"><img loading="lazy" decoding="async" src="assets/v051/map.png" width="2560" height="1600" alt="左栏选分区，中间看图或查表，右栏展开当前步骤"></a><figcaption>左栏选分区，中间看图或查表，右栏展开当前步骤</figcaption></figure>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col" class="left">看哪里</th><th scope="col" class="left">读什么</th></tr></thead><tbody><tr><td class="left">左上角</td><td class="left">项目名、布局版本、草稿或已冻结、保存状态。读到“待重算”时先检查参数</td></tr><tr><td class="left">顶部数字</td><td class="left">全工程小区、实际种植行和未安排记录数。空小区数量另在分区和材料表中查</td></tr><tr><td class="left">左栏</td><td class="left">色条与地图分区对应。先选目标分区，再看小区数、已分配数及锁定状态</td></tr><tr><td class="left">右栏</td><td class="left">田块与坐标、分区参数、材料、检查与导出。对勾表示完成，实心圆提示当前步骤，空心圆表示未完成</td></tr><tr><td class="left">右下角</td><td class="left">比较排布方案、一键排列当前分区、导出定稿结果。滚动参数区时这三个入口保留在原位</td></tr></tbody></table></div>
+<p>切到“小区与材料”查看分配，切到“装种顺序预览”核对机具记录。若接着做单点练习，点顶部“新建”，输入项目名，回到起始页。要保留刚才的示例，先点“保存”。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-03">下一章　快速建立一个矩形田块 →</a></footer></section>
+<section id="ch-03"><h2><b>03</b><span>快速建立一个矩形田块</span></h2>
+<p>点首页“快速建田”，项目名填“单点练习_40小区”。在同一个窗口填田块尺寸和小区参数。预计容量会随输入变化。长度沿项目 +X，宽度沿 +Y，以下尺寸均为米。</p>
+<figure><a class="image" href="assets/v051/quick.png" aria-label="放大查看输入田块与小区尺寸，底部同步估算容量"><img loading="lazy" decoding="async" src="assets/v051/quick.png" width="832" height="928" alt="输入田块与小区尺寸，底部同步估算容量"></a><figcaption>输入田块与小区尺寸，底部同步估算容量</figcaption></figure>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col" class="left">输入项</th><th scope="col" class="left">练习值</th><th scope="col" class="left">怎样理解</th></tr></thead><tbody><tr><td class="left">田块长度、宽度</td><td class="left">20、10</td><td class="left">矩形可用范围</td></tr><tr><td class="left">行长</td><td class="left">5</td><td class="left">每条种植行沿行向占 5 米</td></tr><tr><td class="left">行距</td><td class="left">0.5</td><td class="left">相邻种植行中心相距 0.5 米</td></tr><tr><td class="left">每小区行数</td><td class="left">2</td><td class="left">同一份材料占两条种植行</td></tr></tbody></table></div>
+<p>每小区占宽 2 × 0.5 = 1 米。沿田块长度可排 20 ÷ 5 = 4 段，横向有 10 ÷ 1 = 10 个位置，共 40 个小区、80 条种植行。此处按 0°、无走道及退让估算，机具行距先取种植行距。</p>
+<p>点“创建田块与分区”。软件一次建立矩形田界和 A 分区，此时还没有生成小区。若尺寸放不下一个完整小区，先核对单位和行长。点“取消”会保留先前的工程状态。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-04">下一章　排列 A 区的 40 个小区 →</a></footer></section>
+<section id="ch-04"><h2><b>04</b><span>排列 A 区的 40 个小区</span></h2>
+<ol>
+<li>在左栏选中 A，展开“分区参数”。核对行长 5 米、行距 0.5 米、每小区 2 行、方向 0°。</li>
+<li>选择 2 个投种口，确认机具行距为 0.5 米。打开“走道、退让与起排偏移”，保持各项为 0。</li>
+<li>展开“编号、作业起点与模板”。两个起点都选“左上”，新增编号方式选“蛇形”。</li>
+<li>点右下角“一键排列当前分区”。等地图显示编号后核对顶部数字和左栏分配数。</li>
+</ol>
+<figure><a class="image" href="assets/v051/arranged.png" aria-label="放大查看第一次排列完成后有 40 个小区、80 条种植行，尚未分配材料"><img loading="lazy" decoding="async" src="assets/v051/arranged.png" width="2560" height="1600" alt="第一次排列完成后有 40 个小区、80 条种植行，尚未分配材料"></a><figcaption>第一次排列完成后有 40 个小区、80 条种植行，尚未分配材料</figcaption></figure>
+<p>地图上的编号来自局部网格。“左上”是网格起点，自身随行向旋转。练习中的 1 号小区位于画面左下方。用编号和行向核对起点，不能仅凭屏幕上的上下左右判断第一趟方向。</p>
+<p><strong>数量不对时</strong>　先检查田块长度和宽度是否填反，再核对每小区行数、走道、退让和偏移。只要有一部分越出可用范围，软件就会舍去这个候选小区。地图保留空白是可能的。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-05">下一章　导入已有顺序的材料清单 →</a></footer></section>
+<section id="ch-05"><h2><b>05</b><span>导入已有顺序的材料清单</span></h2>
+<p>选中 A，展开“材料”，点“导入材料到当前分区”。选择<a href="示例文件/材料清单_40小区.csv" download>材料清单_40小区.csv</a>。窗口列出来源信息和前 100 条以内的预览。XLSX 有多张表时，先选择正确的工作表。</p>
+<figure><a class="image" href="assets/v051/mapping.png" aria-label="放大查看材料名称列和材料 ID 列分别对应名称与编号，第三项保留按清单顺序"><img loading="lazy" decoding="async" src="assets/v051/mapping.png" width="1700" height="1040" alt="材料名称列和材料 ID 列分别对应名称与编号，第三项保留按清单顺序"></a><figcaption>材料名称列和材料 ID 列分别对应名称与编号，第三项保留按清单顺序</figcaption></figure>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col" class="left">映射项</th><th scope="col" class="left">本例选择</th><th scope="col" class="left">作用</th></tr></thead><tbody><tr><td class="left">材料名称列</td><td class="left">材料名称</td><td class="left">地图和装种表显示的名称</td></tr><tr><td class="left">材料 ID 列</td><td class="left">材料编号</td><td class="left">识别同名材料，保留 000001 等前导零</td></tr><tr><td class="left">按小区编号匹配列</td><td class="left">按清单顺序</td><td class="left">将原表记录依次放到按编号升序排列的 A 区小区</td></tr></tbody></table></div>
+<p>确认映射后再读“确认材料分配”。本例应分配 40 个、未安排 0 条。核对无误再确认。左侧 A 区应显示“已分配 40”。如果已有分配，先按第 17 章核对替换和清空数量。</p>
+<p>CSV 使用带表头的 UTF-8 文本。用表格软件准备数据时，将编号列设为文本，先保留原件，再把公式计算结果另存为值。材料编号标识种子，小区编号标识位置，两者要分列保存。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-06">下一章　核对首趟装种，再保存单点工程 →</a></footer></section>
+<section id="ch-06"><h2><b>06</b><span>核对首趟装种，再保存单点工程</span></h2>
+<p>展开“检查与导出”，点“预览装种顺序”。也可以打开中间的“装种顺序预览”页，点“生成装种预览”。本例共 80 条记录，全部为播种。按趟数、本趟序号和投种口读表。</p>
+<figure><a class="image" href="assets/v051/ports.png" aria-label="放大查看双口单点练习中，同一小区的两条种植行占用同一序号的两个投种口"><img loading="lazy" decoding="async" src="assets/v051/ports.png" width="2560" height="1600" alt="双口单点练习中，同一小区的两条种植行占用同一序号的两个投种口"></a><figcaption>双口单点练习中，同一小区的两条种植行占用同一序号的两个投种口</figcaption></figure>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col" class="left">第 1 趟本趟序号</th><th scope="col" class="left">小区编号</th><th scope="col" class="left">投种口 1 与投种口 2</th></tr></thead><tbody><tr><td class="left">1</td><td class="left">1</td><td class="left">教学材料001</td></tr><tr><td class="left">2</td><td class="left">20</td><td class="left">教学材料020</td></tr><tr><td class="left">3</td><td class="left">21</td><td class="left">教学材料021</td></tr><tr><td class="left">4</td><td class="left">40</td><td class="left">教学材料040</td></tr></tbody></table></div>
+<p><strong>保存后重开一次。</strong> 按 Command+S，文件名填“单点练习_40小区.sqlite”。在“项目”菜单新建空白项目，再打开刚保存的工程。核对 A 区 40 个位置都有材料，重新预览时第一趟次序不变。</p>
+<p>现在可以按第 22 章导出并冻结。准备改变布局时，先用“项目 → 另存为”另存一份。修改分区参数后，旧预览会清空，完成重排再重新预览。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-07">下一章　选择底图，先核对坐标 →</a></footer></section>
+<section id="ch-07"><h2><b>07</b><span>选择底图，先核对坐标</span></h2>
+<p>在首页点“载入底图”，或在尚未画田界的项目中使用地图工具栏的同名按钮。载入后展开“田块与坐标”，点“坐标详情”。核对坐标来源、计算单位、工程坐标定义和影像源坐标。需要交给测量人员时，可点“复制全部详情”。</p>
+<figure><a class="image" href="assets/v051/coords.png" aria-label="放大查看普通图片经过控制点配准后，坐标详情列出工程与底图的参照信息"><img loading="lazy" decoding="async" src="assets/v051/coords.png" width="1440" height="960" alt="普通图片经过控制点配准后，坐标详情列出工程与底图的参照信息"></a><figcaption>普通图片经过控制点配准后，坐标详情列出工程与底图的参照信息</figcaption></figure>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col" class="left">文件情况</th><th scope="col" class="left">接下来怎样做</th></tr></thead><tbody><tr><td class="left">GeoTIFF 有地理参照</td><td class="left">确认使用合适的米制投影。无需再做两点标定</td></tr><tr><td class="left">带经纬度的影像</td><td class="left">核对自动选择的 UTM 投影。范围不适用时先在地理信息软件中转到当地米制投影</td></tr><tr><td class="left">PNG、JPEG 或无地理参照的 TIFF</td><td class="left">选第 8 章两点标定或第 9 章控制点配准。显示未标定时无法按米计算容量</td></tr></tbody></table></div>
+<p>大图会先显示缩略图，放大后程序读取当前视窗的影像。像元大小表示采样间距。航拍照片即使含拍摄位置，也仍需核实每个像素对应的地面位置。首次保存带图工程时要留出原图和附件所需的空间。</p>
+<p>已画好田界后，若改用另一幅影像，另建工程再检查尺度。原文件只是移动位置时，按第 21 章重新定位同一底图。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-08">下一章　用两点给普通图片定尺度 →</a></footer></section>
+<section id="ch-08"><h2><b>08</b><span>用两点给普通图片定尺度</span></h2>
+<p>另建空白项目，载入<a href="示例文件/标定练习.png" download>标定练习.png</a>。这是一张 1000 × 600 像素的人工格网。整图代表 20 米 × 12 米，每格边长 2 米。练习时只用两点确定尺度和方向，另留一条边检验结果。</p>
+<figure><a class="image" href="assets/v051/scale.png" aria-label="放大查看点“两点尺度标定”后，沿中间的水平线从左向右取点"><img loading="lazy" decoding="async" src="assets/v051/scale.png" width="2560" height="1600" alt="点“两点尺度标定”后，沿中间的水平线从左向右取点"></a><figcaption>点“两点尺度标定”后，沿中间的水平线从左向右取点</figcaption></figure>
+<ol>
+<li>展开“田块与坐标”，点“两点尺度标定”。沿图中间的水平线，从左侧第 1 条内部竖线的交点点到第 9 条内部竖线的交点。两点相隔 8 格。</li>
+<li>输入实际距离 16 米。方向角输入 0°。角度从第一点指向第二点，相对项目 +X 轴逆时针量取。沿 +Y 轴为 90°。</li>
+<li>点“测距”，从图的一条竖边上端量到下端，应接近 12 米。再量整条横边，应接近 20 米。实际手点位置会有少量偏差。</li>
+</ol>
+<p>选点尽量分开，避开边缘模糊处。若两点次序颠倒，方向会相反。斜拍透视、镜头畸变和地形起伏可能让其他位置的长度失真。已有分区要重新标定时，先另存副本并解锁，之后重排并核对材料。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-09">下一章　用四个控制点配准图片 →</a></footer></section>
+<section id="ch-09"><h2><b>09</b><span>用四个控制点配准图片</span></h2>
+<p>新建另一份工程，载入同一张标定练习图。展开“田块与坐标”，点“控制点配准”，再点“导入控制点 CSV（可带一行表头）”。选择<a href="示例文件/控制点_练习图.csv" download>控制点_练习图.csv</a>。练习采用局部米制坐标，坐标系框留空。</p>
+<figure><a class="image" href="assets/v051/controls.png" aria-label="放大查看控制点窗口中的四列从左到右是原图像素 x、像素 y、目标 X 和目标 Y"><img loading="lazy" decoding="async" src="assets/v051/controls.png" width="1300" height="900" alt="控制点窗口中的四列从左到右是原图像素 x、像素 y、目标 X 和目标 Y"></a><figcaption>控制点窗口中的四列从左到右是原图像素 x、像素 y、目标 X 和目标 Y</figcaption></figure>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col" class="left">像素 x</th><th scope="col" class="left">像素 y</th><th scope="col" class="left">目标 X（米）</th><th scope="col" class="left">目标 Y（米）</th></tr></thead><tbody><tr><td class="left">0</td><td class="left">0</td><td class="left">0</td><td class="left">12</td></tr><tr><td class="left">1000</td><td class="left">0</td><td class="left">20</td><td class="left">12</td></tr><tr><td class="left">0</td><td class="left">600</td><td class="left">0</td><td class="left">0</td></tr><tr><td class="left">1000</td><td class="left">600</td><td class="left">20</td><td class="left">0</td></tr></tbody></table></div>
+<p>原图像素向右、向下增大。此例目标 Y 向上增大，因此图像左上角的目标 Y 为 12。确认后查看“配准检查”，四个教学点拟合的均方根误差应显示 0.000000 米。应用后用“测距”复查图幅宽、高。</p>
+<p>实际配准至少需要三组不共线点。用 UTF-8 CSV，每行四个数。目标为经纬度时须填正确的坐标系，X 是经度，Y 是纬度。使用投影坐标时填相应定义。尽量用分布均匀的点拟合，另留未参与拟合的实测点检查误差。练习图的零残差不能代表实际定位精度。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-10">下一章　画田界，再划分北区和南区 →</a></footer></section>
+<section id="ch-10"><h2><b>10</b><span>画田界，再划分北区和南区</span></h2>
+<p>另建空白项目，点“载入底图”，选择<a href="示例文件/虚构田块_24x16米.tif" download>虚构田块_24x16米.tif</a>。这张练习用 GeoTIFF 为 1200 × 800 像素，像元边长 0.02 米，采用虚构米制投影，不对应任何实地。载入后已有尺度。用鼠标滚轮或触控板放大，观察参考点和窗口底部的 X、Y 数值。</p>
+<figure><a class="image" href="assets/v051/draw.png" aria-label="放大查看北区的四个顶点沿参考点排列，工具栏提供完成、退一点与取消操作"><img loading="lazy" decoding="async" src="assets/v051/draw.png" width="2560" height="1600" alt="北区的四个顶点沿参考点排列，工具栏提供完成、退一点与取消操作"></a><figcaption>北区的四个顶点沿参考点排列，工具栏提供完成、退一点与取消操作</figcaption></figure>
+<ol>
+<li>点“画田界”，依次点图像四角，按 Return 或点“完成绘制”。田界范围为 X 从 0 到 24、Y 从 0 到 16。</li>
+<li>选“画分区”。顺次点 (2, 8)、(22, 8)、(22, 14)、(2, 14)，完成后命名为北区。</li>
+<li>再次选“画分区”，点 (2, 2)、(22, 2)、(22, 8)、(2, 8)，完成后命名为南区。</li>
+</ol>
+<p>括号中依次为 X 和 Y，单位为米。两个分区共用 Y = 8 的中线，不能互相覆盖。沿轮廓依次取点，至少三个顶点且不能自交。画错一点可按退格键，按 Esc 可取消整次绘制。若整块田只用一套参数，也可在画完田界后直接点“整个田块作为分区”。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-11">下一章　给道路、地头和障碍物留位置 →</a></footer></section>
+<section id="ch-11"><h2><b>11</b><span>给道路、地头和障碍物留位置</span></h2>
+<p>在地图工具栏点“预留区”，选择“道路”。也可在左栏“预留区”旁点“添加”。</p>
+<p>用 (2, 7)、(22, 7)、(22, 9)、(2, 9) 四点围出道路，点“完成绘制”。道路沿两个分区的中线延伸，长 20 米、宽 2 米。</p>
+<figure><a class="image" href="assets/v051/road.png" aria-label="放大查看正在绘制的道路跨过南北分区的公共边界，两边各占 1 米"><img loading="lazy" decoding="async" src="assets/v051/road.png" width="2560" height="1600" alt="正在绘制的道路跨过南北分区的公共边界，两边各占 1 米"></a><figcaption>正在绘制的道路跨过南北分区的公共边界，两边各占 1 米</figcaption></figure>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col" class="left">预留区</th><th scope="col" class="left">画出什么范围</th></tr></thead><tbody><tr><td class="left">道路</td><td class="left">通行路线的实际宽度。窄路也要围成有面积的多边形</td></tr><tr><td class="left">地头</td><td class="left">机具进出和折返所需的整片区域</td></tr><tr><td class="left">禁种区</td><td class="left">障碍物、缺图区或不能安排小区的区域，包含需要额外避开的距离</td></tr></tbody></table></div>
+<p>预留区会从可用面积中扣除。普通小区间的行端走道和附加走道在“分区参数”里另设，避免把同一块空地重复扣除。调整已有道路时，在左栏选中它，点“编辑所选”，拖动顶点后完成。确需取消这条道路时，核对名称后点“删除所选”。</p>
+<p><strong>已有排列时</strong>　先检查哪些分区与道路相交。锁定的分区需要先解锁。修改后对每个受影响分区分别重排，复查小区数、未安排材料和试验位置。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-12">下一章　设置行距、方向、走道和起点 →</a></footer></section>
+<section id="ch-12"><h2><b>12</b><span>设置行距、方向、走道和起点</span></h2>
+<p>先选北区，再选南区，分别设置行长 5 米、行距 0.5 米、每小区 2 行、方向 0°、2 口、机具行距 0.5 米。走道、退让、两项偏移均为 0。每区填完后点“一键排列当前分区”。对照下图检查北区的 2 口设置。后面双点示例使用 4 口机具。</p>
+<figure><a class="image" href="assets/v051/north-params.png" aria-label="放大查看常用参数直接显示，走道、偏移、编号与模板分在下方两个折叠栏"><img loading="lazy" decoding="async" src="assets/v051/north-params.png" width="2560" height="1600" alt="常用参数直接显示，走道、偏移、编号与模板分在下方两个折叠栏"></a><figcaption>常用参数直接显示，走道、偏移、编号与模板分在下方两个折叠栏</figcaption></figure>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col" class="left">设置</th><th scope="col" class="left">怎样确定</th></tr></thead><tbody><tr><td class="left">小区宽度</td><td class="left">每小区行数乘以行距，两侧各含半行距。两行、行距 0.6 米时占宽 1.2 米</td></tr><tr><td class="left">行端走道、附加走道</td><td class="left">前者沿行向留空，后者横向额外留空。宽 1.2 米再加 0.2 米附加走道，横向节距为 1.4 米</td></tr><tr><td class="left">边界退让与起排偏移</td><td class="left">退让将分区边界向内收。纵向偏移沿行向移动网格，横向偏移垂直于行向</td></tr><tr><td class="left">方向</td><td class="left">0° 沿 +X，90° 沿 +Y。也可在“走道、退让与起排偏移”下点“图上两点设置方向”</td></tr><tr><td class="left">投种口数、机具行距</td><td class="left">按实物选 2 或 4 口。确认机具与种植行距相同后才点“同行距”，它会复制当前行距</td></tr></tbody></table></div>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-13">下一章　核对道路两侧的容量，处理重排 →</a></footer></section>
+<section id="ch-13"><h2><b>13</b><span>核对道路两侧的容量，处理重排</span></h2>
+<p>精确边界下，南北两区各长 20 米、宽 6 米。道路在每区占去 1 米宽，余下 20 × 5 = 100 平方米。每区可排 20 个完整小区、40 条种植行。两区共 40 个小区、80 条种植行，道路上没有小区。</p>
+<figure><a class="image" href="assets/v051/regions.png" aria-label="放大查看核对道路两边的完整小区、左栏分区统计和地图比例尺"><img loading="lazy" decoding="async" src="assets/v051/regions.png" width="2560" height="1600" alt="核对道路两边的完整小区、左栏分区统计和地图比例尺"></a><figcaption>核对道路两边的完整小区、左栏分区统计和地图比例尺</figcaption></figure>
+<p><strong>手绘时差一个小区怎么办？</strong> 放大边界核对端点。若边长略短、道路略宽，放不下整段小区时可能少一整排。要核对标准结果，完整解压<a href="示例文件/双分区与道路_40小区.zip" download>双分区与道路_40小区.zip</a>，保留同名附件文件夹，用“打开工程”选择其中的 SQLite。</p>
+<p><strong>调整布局。</strong> 在地图工具栏的“编辑”下拉菜单选“编辑分区”，拖动节点后点“完成绘制”，或在左栏选目标区后改参数。变更几何后，地图可能仍显示旧小区。发现“待重新排列”或“待重算”，选回该区重排。没有材料时可能直接应用。若弹出确认框，先核对移除位置和材料，再检查编号。</p>
+<p><strong>复用参数。</strong> 在“编号、作业起点与模板”中点“保存为模板”，到目标区“套用模板”。模板在同一工程内复用，只带入布局参数。口数、机具行距、机播起点、编号起点和方式须逐区核实。核对完成后可锁定当前分区。</p>
+<h3 id="ch-13-1">修改轮廓和参数，保留原布局供核对</h3>
+<p><strong>编辑轮廓。</strong> 先选中分区，点地图工具栏“编辑”下的“编辑分区”，也可在地图获得焦点后按 E。要修改外边界，选“编辑田界”。拖动橙色节点，完成后按 Return。取消用 Esc。在左下选中道路或地头后点“编辑所选”，即使先前在表格页也会自动回到地图。</p>
+<figure><a class="image" href="assets/v051/nodes.png" aria-label="放大查看节点编辑时，橙色标记显示当前可拖动的顶点"><img loading="lazy" decoding="async" src="assets/v051/nodes.png" width="2560" height="1600" alt="节点编辑时，橙色标记显示当前可拖动的顶点"></a><figcaption>节点编辑时，橙色标记显示当前可拖动的顶点</figcaption></figure>
+<p><strong>修改参数。</strong> 将行长从 5 改到 4，左上角会提示参数待应用，地图暂时显示原布局。可点“比较排布方案”先看其他选择，也可点“一键排列当前分区”。如果还没应用，按一次 Command+Z 可撤回表单改动。切换分区时会先尝试应用有效参数。</p>
+<p><strong>保留材料位置。</strong> 重排会尽量保留几何位置相同的小区及原材料。被移除位置的材料会转入未安排清单，新生成的小区需要另行分配。碰到已布置的对照或缺种预留被移除时，优先核对试验位置。删除整个分区前也要核对将删除的小区数和材料去向。</p>
+<p><strong>锁定前核对。</strong> 在地图工具栏将“地图标签”从编号切到材料，抽查几个已分配位置。位置无误后勾选“锁定当前分区”。锁定期间无法重排或更改作业块起点。需要调整时，先弄清变动会影响哪些分区。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-14">下一章　比较行向和偏移，减少空口 →</a></footer></section>
+<section id="ch-14"><h2><b>14</b><span>比较行向和偏移，减少空口</span></h2>
+<p>另建项目，从首页点“体验双点示例”。选左侧“鹤壁”，保持原方向 0°、行长 5 米、行距 0.5 米、每小区 2 行、4 个投种口。点右下角“比较排布方案”，也可从“工具”菜单进入。试算只针对当前分区，基准采用当前表单值，包含尚未应用的输入。</p>
+<figure><a class="image" href="assets/v051/compare.png" aria-label="放大查看24 组试算中有 22 组可选，选中的 90° 方案比 0° 基准少 8 条空口记录"><img loading="lazy" decoding="async" src="assets/v051/compare.png" width="2320" height="1380" alt="24 组试算中有 22 组可选，选中的 90° 方案比 0° 基准少 8 条空口记录"></a><figcaption>24 组试算中有 22 组可选，选中的 90° 方案比 0° 基准少 8 条空口记录</figcaption></figure>
+<p><strong>比较前两行。</strong> 两种方向都能排 20 个小区和 40 条种植行。0° 时横向有 10 条行，四口机具末趟空两口，每口经过 4 段，合计 8 条空口记录。90° 时横向有 40 条行，四口正好排满。点“查看基准”在两套方案间切换。</p>
+<p>程序尝试当前方向、正负 5°、正负 15° 和垂直方向。每个方向的纵横偏移各试原值和半个节距的调整，最多 24 组。较大分区会减少试算组数。列表按小区多、空口少、预计转场少、移出材料少排序。预计转场按作业块数减一估算，实际折返、跨区移动与地头条件另行核实。</p>
+<p><strong>继续本例请点“取消”。</strong> 实际采用方案时点“应用所选方案”，核对旧小区、移出材料和缺种预留后确认。即使总数相同，原位置也可能全部改变。已有试验时应逐点复查区组和对照。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-15">下一章　用一张清单安排两个地点 →</a></footer></section>
+<section id="ch-15"><h2><b>15</b><span>用一张清单安排两个地点</span></h2>
+<p>保留首页双点示例的原始方向和编号。若刚才应用过新方案，先保存需要的修改，再新建项目、重新进入示例。右侧展开“材料”，点“田间试验设计”。选用的分区要先排好、解除锁定，并处理待应用参数。已有人工清单可按第 5、17 章导入。</p>
+<figure><a class="image" href="assets/v051/trial.png" aria-label="放大查看两地选择相同的 8 份材料，CK01 固定在每个重复的第 1 位，只在济南勾选 003 缺种"><img loading="lazy" decoding="async" src="assets/v051/trial.png" width="2160" height="1460" alt="两地选择相同的 8 份材料，CK01 固定在每个重复的第 1 位，只在济南勾选 003 缺种"></a><figcaption>两地选择相同的 8 份材料，CK01 固定在每个重复的第 1 位，只在济南勾选 003 缺种</figcaption></figure>
+<ol>
+<li>点“选择材料表”，打开<a href="示例文件/试验设计_8份材料.csv" download>试验设计_8份材料.csv</a>。材料名称选“材料名称”，材料 ID 选“材料编号”。填写重复数 2、随机种子 2026。</li>
+<li>勾选鹤壁和济南。地点名可双击修改，本例保留原名。每个地点在工程内应有唯一名称。每点需要 8 × 2 = 16 个位置，包括缺种预留。</li>
+<li>在“固定对照与缺种”中，双击原表第 2 行 CK01 的“固定位置”，填 1，按 Return。表头占第 1 行。清单里的“类型”列仅供识别。</li>
+<li>找到原表第 5 行的自交系03，编号 003。只勾选该行“济南 · 缺种”。济南的两次重复都将保留这个位置，鹤壁仍正常分配。</li>
+</ol>
+<p>各地点独立排列。真实田块分属不同工程时，在各自工程中使用同一份清单并填写不同地点名。若只有一次重复缺种，应另行核对处理，整点勾选会影响该点所有重复。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-16">下一章　检查预览，确认对照和缺种位置 →</a></footer></section>
+<section id="ch-16"><h2><b>16</b><span>检查预览，确认对照和缺种位置</span></h2>
+<p>点“生成预览”，切到“试验排列预览”。先检查各点剩余容量、重复、对照和缺种，再查看将替换、清空多少个原有分配。改变输入或点“换种子”后重新生成预览。预览阶段工程保持原样。</p>
+<figure><a class="image" href="assets/v051/design-preview.png" aria-label="放大查看试验预览按地点显示小区编号、重复、区组内位置、材料、类型和原表行号"><img loading="lazy" decoding="async" src="assets/v051/design-preview.png" width="2160" height="1460" alt="试验预览按地点显示小区编号、重复、区组内位置、材料、类型和原表行号"></a><figcaption>试验预览按地点显示小区编号、重复、区组内位置、材料、类型和原表行号</figcaption></figure>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col" class="left">设计结果</th><th scope="col" class="left">鹤壁</th><th scope="col" class="left">济南</th></tr></thead><tbody><tr><td class="left">两个重复的小区编号</td><td class="left">1 至 8、9 至 16</td><td class="left">21 至 28、29 至 36</td></tr><tr><td class="left">固定对照 CK01</td><td class="left">1、9</td><td class="left">21、29</td></tr><tr><td class="left">材料 003</td><td class="left">6、10 正常分配</td><td class="left">28、31 缺种预留</td></tr><tr><td class="left">试验外的余位</td><td class="left">17 至 20</td><td class="left">37 至 40</td></tr><tr><td class="left">实际分配</td><td class="left">16 个小区</td><td class="left">14 个小区</td></tr></tbody></table></div>
+<p>每种材料只列一次，至少两种。选了 ID 列就要完整且唯一，未选时按名称判重。固定位置从 1 开始，不能重复，也不能把全部材料固定。未指定固定对照时采用随机完全区组。程序按区内小区编号升序划分重复，请到地图上检查区组是否连片以及道路是否穿过区组。</p>
+<p>点“应用设计”并确认，所选分区的原分配会整体替换。一次撤销可退回应用前。保存为“双点试验.sqlite”，保留原表。第 17 章请切回单点练习的副本。复现时保留原表及行序、工作表名、地点名、编号、种子、重复、固定位置和缺种设置。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-17">下一章　按小区编号导入，处理替换和余料 →</a></footer></section>
+<section id="ch-17"><h2><b>17</b><span>按小区编号导入，处理替换和余料</span></h2>
+<p>普通导入适合按已排好的清单落位。打开单点练习副本，选定 A 区。若要把特定材料放在指定小区，在材料表中增设“小区编号”列，填写当前分区实际显示的整数编号。选择“按小区编号匹配列”时指向这一列。材料编号继续由“材料 ID 列”读取。</p>
+<figure><a class="image" href="assets/v051/find.png" aria-label="放大查看单点练习搜索材料编号 000007，找到 A 区的 7 号小区"><img loading="lazy" decoding="async" src="assets/v051/find.png" width="2560" height="1600" alt="单点练习搜索材料编号 000007，找到 A 区的 7 号小区"></a><figcaption>单点练习搜索材料编号 000007，找到 A 区的 7 号小区</figcaption></figure>
+<p><strong>先分清两种编号。</strong> 例如材料编号 000007 可安排到 23 号小区。只有选“按清单顺序”且清单与小区顺序刚好相同时，第 7 条才会对应 7 号。编号匹配时，缺失、非法或不在本区的编号会留下未安排记录。同一小区保留首条有效分配，后续重复行未安排。</p>
+<p><strong>改一条也要准备完整清单。</strong> 导入会整体替换当前分区。只给一条更正记录，其他位置可能被清空。先另存工程，修订整区清单，再看确认框中的替换数、清空数和未安排原因。已有材料却一条都没匹配上时，程序会保留原分配，但会记录导入失败。需更正重导或撤回失败状态，才能预览、定稿。</p>
+<p><strong>怎样留空。</strong> 普通清单写“缺种”仍是材料名称。按编号匹配时，完整清单中省去要留空的位置。试验缺种请在设计窗口勾选。</p>
+<p><strong>试验区改用普通清单。</strong> 普通清单覆盖后，该区原试验设计会结束。其他分区可以继续保留试验记录。若只调整某个地点的对照或缺种，建议在“田间试验设计”中只选该点，沿用原表和原设置重新预览。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-18">下一章　从材料查到小区，再定位地图 →</a></footer></section>
+<section id="ch-18"><h2><b>18</b><span>从材料查到小区，再定位地图</span></h2>
+<p>回到第 16 章已应用设计的双点工程。切到“小区与材料”，在查找框输入 <strong>#28</strong>，按回车。小区编号为 28，所属地点为济南，实际材料显示“未分配”，安排状态为“缺种预留”。勾选“全部列”能看到计划材料自交系03及计划材料编号 003。</p>
+<figure><a class="image" href="assets/v051/table.png" aria-label="放大查看输入 #28 精确查找小区，选中行与 31 号的安排状态均为缺种预留"><img loading="lazy" decoding="async" src="assets/v051/table.png" width="2560" height="1600" alt="输入 #28 精确查找小区，选中行与 31 号的安排状态均为缺种预留"></a><figcaption>输入 #28 精确查找小区，选中行与 31 号的安排状态均为缺种预留</figcaption></figure>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col" class="left">想核对什么</th><th scope="col" class="left">怎样操作</th></tr></thead><tbody><tr><td class="left">只找一个小区</td><td class="left">输入井号加编号，例如 #28。输入普通数字还会查材料编号等字段</td></tr><tr><td class="left">同一材料去了哪里</td><td class="left">搜索 003 或自交系03，用回车、“上一个”“下一个”逐条查看。包含计划缺种位置</td></tr><tr><td class="left">这个位置在图上哪里</td><td class="left">双击有小区编号的行。地图会选中对应小区。反过来点小区也会在小区表中选中对应记录</td></tr><tr><td class="left">名称太长或编号太密</td><td class="left">鼠标悬停看全名，放大地图，或切换“地图标签”。全工程超过 3,000 个小区时从表格查询</td></tr></tbody></table></div>
+<p>两张表都可用 Command+F 定位查找框。查找只移动选中行，保留原有行序。地图显示编号便于现场查找，永久小区 ID 用于追踪几何位置。删除、重排或撤销后可能跳号，按编号导入前应重新核对当前小区表。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-19">下一章　分清播种、缺种和空口 →</a></footer></section>
+<section id="ch-19"><h2><b>19</b><span>分清播种、缺种和空口</span></h2>
+<p>在双点工程中重新生成装种预览，输入 <strong>#28</strong>。这个小区有两条实际种植行，因此查到两条“缺种/预留”。双击任意一条可以回到同一小区。空口没有对应小区，不能跳转。搜材料编号 003 时，两个地点合计可查到 8 条记录，其中 4 条缺种。</p>
+<figure><a class="image" href="assets/v051/events.png" aria-label="放大查看同一小区的两条种植行对应两个投种口，两个位置都要保留"><img loading="lazy" decoding="async" src="assets/v051/events.png" width="2560" height="1600" alt="同一小区的两条种植行对应两个投种口，两个位置都要保留"></a><figcaption>同一小区的两条种植行对应两个投种口，两个位置都要保留</figcaption></figure>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col" class="left">状态</th><th scope="col" class="left">读表方法</th><th scope="col" class="left">双点练习</th></tr></thead><tbody><tr><td class="left">播种</td><td class="left">有种植行且已分配材料</td><td class="left">30 个实播小区 × 2 行 = 60 条</td></tr><tr><td class="left">缺种/预留</td><td class="left">有种植行，当前位置没有材料</td><td class="left">2 个缺种位置加 8 个余位，共 20 条</td></tr><tr><td class="left">空口</td><td class="left">本趟该投种口没有对应的种植行</td><td class="left">两区各 8 条，共 16 条</td></tr></tbody></table></div>
+<p><strong>合计 96 条。</strong> 实际种植行为 60 + 20 = 80 条。空口另计 16 条，不能为凑齐记录而补种。查缺种原因时，先看“小区与材料”中的安排状态，导出后到第十张“田间试验设计”表区分计划缺种和普通空位。</p>
+<p>为不同作业块单独设置起点时，在“分区参数”展开“编号、作业起点与模板”，点“设置各作业块起点”，选择作业块和起点后重新预览。</p>
+<p>投种口按机具当前前进方向从左到右读取，折返后重新判断左右。局部网格从上向下沿行向、从左向右横跨种植行。结合起点、终点坐标和实地已知点核对首趟与折返方向。缺种和空口都要保留原先的记录顺序。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-20">下一章　用历史大田工程复核 514 个小区 →</a></footer></section>
+<section id="ch-20"><h2><b>20</b><span>用历史大田工程复核 514 个小区</span></h2>
+<p>本章供持有完整历史教学资料的用户复核。该资料包括原始正射影像 orthomosaic.tif、固定的“真实地图_514小区_教学工程.sqlite”和同名附件文件夹，单独保管。轻量练习可用第 10 至 13 章的虚构田块完成。</p>
+<h3 id="ch-20-1">从影像重画一项计划</h3>
+<p>载入原图，核对坐标系 ETRS89 / UTM zone 30N（EPSG:25830）。图像为 24,894 × 21,973 像素，像元边长约 0.0159243 米。避开透明缺图区。先画田界、A 区和 B 区，再扣除道路、地头和禁种区。按下表逐区排列，分别导入<a href="示例文件/测试材料_A.csv" download>测试材料_A.csv</a>与<a href="示例文件/测试材料_B.csv" download>测试材料_B.csv</a>。</p>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col" class="left">设置</th><th scope="col" class="left">A 区</th><th scope="col" class="left">B 区</th></tr></thead><tbody><tr><td class="left">行长、行距、每小区行数</td><td class="left">5 米、0.6 米、2 行</td><td class="left">4 米、0.5 米、3 行</td></tr><tr><td class="left">行端走道、附加走道</td><td class="left">1 米、0 米</td><td class="left">0.8 米、0.2 米</td></tr><tr><td class="left">边界退让、方向、纵横偏移</td><td class="left">1 米、27°、均为 0</td><td class="left">1 米、27°、均为 0</td></tr><tr><td class="left">投种口、机具行距</td><td class="left">2 口、0.6 米</td><td class="left">4 口、0.5 米</td></tr><tr><td class="left">新增编号起点、机播起点、编号</td><td class="left">左上、左上、蛇形</td><td class="left">右下、右下、蛇形</td></tr></tbody></table></div>
+<h3 id="ch-20-2">用固定副本逐项核对</h3>
+<p>手绘顶点和道路宽度会影响容量。下表只适用于原始固定工程。请先复制工程及附件，直接打开副本，核对布局和材料，不必再次导入。如需验证重排，在另一副本中保持几何和参数不变，核对小区编号、永久 ID、坐标及材料对应关系。</p>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col" class="left">核对项</th><th scope="col" class="left">A 区</th><th scope="col" class="left">B 区</th><th scope="col" class="left">合计</th></tr></thead><tbody><tr><td class="left">小区数 / 实际种植行</td><td class="left">271 / 542</td><td class="left">243 / 729</td><td class="left">514 / 1,271</td></tr><tr><td class="left">来源记录 / 已分配小区</td><td class="left">273 / 271</td><td class="left">241 / 241</td><td class="left">514 / 512</td></tr><tr><td class="left">空小区 / 未安排材料</td><td class="left">0 / 2</td><td class="left">2 / 0</td><td class="left">2 / 2</td></tr><tr><td class="left">装种记录</td><td class="left">542</td><td class="left">972</td><td class="left">1,514</td></tr></tbody></table></div>
+<p>A 区余下 2 条材料，B 区有 2 个空小区。B 区每小区 3 行，空小区产生 6 条缺种/预留。附加走道使 B 区按列编排，4 口机具共留 243 条空口。全工程 1,265 条播种，加 6 条缺种/预留和 243 条空口，正好 1,514 条。A 区余料是否能调往 B 区，需另行核对试验安排。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-21">下一章　保存工程、恢复备份和换机 →</a></footer></section>
+<section id="ch-21"><h2><b>21</b><span>保存工程、恢复备份和换机</span></h2>
+<p><strong>保存。</strong> 按 Command+S。首次保存选择新文件名。把“工程名.sqlite”和“工程名_附件”一起保管，后者保存底图和材料来源等。没有外部文件的工程可能没有附件。输入框内有效参数会随保存应用，改变几何后仍需重排。绘图或编辑节点还未完成时，先提交当前操作，或按 Esc 取消。</p>
+<p><strong>恢复。</strong> 工程发生变化后再次保存，“工程名.backup.sqlite”保留变化前的状态。没有变化时连续保存不会滚动备份。用“项目 → 从备份另存恢复”选择备份，再指定一个未使用的新文件名。恢复后核对布局版本和冻结状态，检查底图、材料与装种预览。</p>
+<figure><a class="image" href="assets/v051/recovery.png" aria-label="放大查看从单点练习备份另存恢复后，新文件显示布局 v1、草稿、已保存，原定稿仍冻结"><img loading="lazy" decoding="async" src="assets/v051/recovery.png" width="2560" height="1600" alt="从单点练习备份另存恢复后，新文件显示布局 v1、草稿、已保存，原定稿仍冻结"></a><figcaption>从单点练习备份另存恢复后，新文件显示布局 v1、草稿、已保存，原定稿仍冻结</figcaption></figure>
+<p><strong>换机。</strong> 点“项目 → 导出便携项目包”。程序先保存工程，再校验当前和冻结版本引用的附件。将 ZIP 完整解压，保留 SQLite、附件相对位置与 manifest.json。便携包不含历史备份和锁文件。需要早期备份时另外复制。关闭原设备上的工程并等传输完成，再到另一台电脑打开。</p>
+<p><strong>底图找不到。</strong> 先核对附件目录，再到“田块与坐标”点“重新定位底图”，找回同一原件。只看见轮廓时不能认定附件齐备。便携包报缺失或校验不符时，找回对应原件再打包。更换不同影像应另建项目。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-22">下一章　导出定稿，辨认完整的一套结果 →</a></footer></section>
+<section id="ch-22"><h2><b>22</b><span>导出定稿，辨认完整的一套结果</span></h2>
+<p>先在每个分区核对参数、机具行距、材料和起点。左栏有“待重新排列”时先重排，再预览装种顺序。若提示试验设计位置不全，建议取消导出，查明哪些设计位置被移除，重新预览并安排受影响的地点。</p>
+<p>点右下角“导出定稿结果”。程序先保存工程，再让你选择存放结果的父文件夹。看到“已导出并冻结”后，按提示路径到 Finder 打开“机播结果_v版本_年月日_时分秒”文件夹。同一秒内多次导出可能出现数字后缀。</p>
+<figure><a class="image" href="assets/v051/published.png" aria-label="放大查看导出成功后左上角显示已冻结，右侧检查与导出步骤显示布局版本"><img loading="lazy" decoding="async" src="assets/v051/published.png" width="2560" height="1600" alt="导出成功后左上角显示已冻结，右侧检查与导出步骤显示布局版本"></a><figcaption>导出成功后左上角显示已冻结，右侧检查与导出步骤显示布局版本</figcaption></figure>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col" class="left">结果文件</th><th scope="col" class="left">打开后检查</th></tr></thead><tbody><tr><td class="left">分区_机播方案.xlsx</td><td class="left">看第 23 章。普通工程九表，有当前试验设计位置的工程十表</td></tr><tr><td class="left">小区坐标.csv</td><td class="left">小区中心米制坐标、几何、永久身份、布局版本</td></tr><tr><td class="left">规划图.png、规划图.pdf</td><td class="left">编号、边界、预留区。PDF 为 A3 横向，缩印前检查最小编号</td></tr><tr><td class="left">项目快照.json</td><td class="left">本次定稿采用的项目数据。底图本体仍随工程附件保管</td></tr><tr><td class="left">导出完成.txt</td><td class="left">项目 ID 和布局版本，与同目录文件相互核对</td></tr></tbody></table></div>
+<p><strong>没有完成标记时，先停用该目录。</strong> 取消或失败可能留下部分结果。数据库也可能已冻结而最后的标记写入失败。先核对当前版本，在未改动的同一布局上重新导出，检查新目录。冻结后继续修改会形成新草稿，旧表应明确标记停用。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-23">下一章　按用途核对九张或十张工作表 →</a></footer></section>
+<section id="ch-23"><h2><b>23</b><span>按用途核对九张或十张工作表</span></h2>
+<p>打开“分区_机播方案.xlsx”。先核对项目和布局版本，再顺着“小区位置、装种顺序、来源清单”查一条记录。第十张表只在工程中仍有当前试验位置时生成。用原矩形机播模块导出的九张表见第 24 章。</p>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col" class="left">工作表</th><th scope="col" class="left">核对内容</th></tr></thead><tbody><tr><td class="left">项目说明</td><td class="left">项目、坐标参照、单位与布局版本</td></tr><tr><td class="left">分区参数</td><td class="left">行长、行距、方向、起点、机具投种口及走道设置</td></tr><tr><td class="left">分区统计</td><td class="left">小区和种植行数量、已占和未利用面积</td></tr><tr><td class="left">小区坐标与材料</td><td class="left">编号、永久 ID、空间位置和实际分配</td></tr><tr><td class="left">机播装种顺序</td><td class="left">按作业块、趟数、本趟序号和投种口核对作业次序</td></tr><tr><td class="left">分口装种清单</td><td class="left">按投种口逐一备料。与机播装种顺序核对相同一批记录</td></tr><tr><td class="left">检查报告</td><td class="left">汇总检查。试验设计按地点和重复核对实际位置与预期数</td></tr><tr><td class="left">未安排材料</td><td class="left">追查未放入小区的来源、原表行号和原因</td></tr><tr><td class="left">原始材料记录</td><td class="left">逐条核对来源清单、材料编号及保留的字段</td></tr><tr><td class="left">田间试验设计</td><td class="left">查看地点、重复、区组内位置、对照、计划材料、原表行号和随机种子</td></tr></tbody></table></div>
+<h3 id="ch-23-1">用济南第 28 号小区交叉核对</h3>
+<ol>
+<li>在“田间试验设计”找济南、28 号。核对计划材料编号 003、原表第 5 行和“缺种预留”。该位置没有装种条目 ID。</li>
+<li>在“小区坐标与材料”查相同小区，实际没有分配材料。到“机播装种顺序”确认两条种植行都留空。</li>
+<li>从“分口装种清单”按本趟序号和投种口复核两条记录。再查 31 号，确认另一次重复也保留了缺种位置。</li>
+<li>到“检查报告”核对每个地点各有两次重复，每次 8 个位置。第十张表共 32 条，试验以外的 8 个余位不在其中。</li>
+</ol>
+<p>跨地点对照同一份材料时查试验条目 ID，追踪地图位置时查小区 ID。原始材料有 8 份，每份在多个地点和重复中出现。核对原表时不要把 32 个设计位置当成 32 份原始材料。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-24">下一章　只有行列数时使用原矩形机播模块 →</a></footer></section>
+<section id="ch-24"><h2><b>24</b><span>只有行列数时使用原矩形机播模块</span></h2>
+<p>在首页右下角点“原矩形机播模块”，或在屏幕顶端选“工具 → 原机播模块”。适合已经按长方形确定材料位置、只需要编号与装种次序的工程。这里行列的单位是材料位置。地图分区模式按米制边界排小区，再展开为实际种植行。</p>
+<figure><a class="image" href="assets/v051/legacy.png" aria-label="放大查看原矩形模式中设 4 行、10 列、2 口，按清单顺序生成 40 个材料位置"><img loading="lazy" decoding="async" src="assets/v051/legacy.png" width="2300" height="1456" alt="原矩形模式中设 4 行、10 列、2 口，按清单顺序生成 40 个材料位置"></a><figcaption>原矩形模式中设 4 行、10 列、2 口，按清单顺序生成 40 个材料位置</figcaption></figure>
+<ol>
+<li>设“地块行数”为 4，表示沿机播方向放 4 份材料。横向“地块列数”为 10。田间编号起点和机播起点选左上，编号方式选蛇形，投种口选 2。</li>
+<li>选“按清单顺序”，导入第 5 章的 40 小区 CSV，材料名称列选“材料名称”。有田间编号时可改选“按田间编号”，指定相应列。XLSX 读取活动工作表。只核对编号可选“不导入材料”。</li>
+<li>点“生成预览”，容量应为 40、未安排 0。改为 4 行、3 列、2 口，重新预览。容量为 12，未安排 28 条。末趟只有 1 口记录，2 口留空，表内不另列空口。切回 4 行、10 列后重新预览。</li>
+<li>点“导出九工作表”，另存 XLSX。交叉核对“田间编号地图”“机播编号地图”“田间-机播对应表”“机播装种顺序表”。交互容量上限为 10 万个位置，界面最多预览前 1,000 行，导出时会按当前参数重新计算全部结果。</li>
+</ol>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-25">下一章　排查常见问题，记住常用快捷键 →</a></footer></section>
+<section id="ch-25"><h2><b>25</b><span>排查常见问题，记住常用快捷键</span></h2>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col" class="left">现象</th><th scope="col" class="left">处理办法</th></tr></thead><tbody><tr><td class="left">输入已改，地图还没变</td><td class="left">看“参数待应用”提示。选对分区后重新排列，或先撤销表单改动。切换分区和保存会应用有效参数，几何改动仍需重排</td></tr><tr><td class="left">容量为零、偏小或异常大</td><td class="left">检查尺度、行长、行距、偏移、退让及预留区。候选位置超过 100 万时先核对单位，再按实际作业范围分区</td></tr><tr><td class="left">无法修改分区、道路或边界</td><td class="left">检查当前区和受影响的其他分区是否锁定。逐点检查闭合、自交和分区重叠</td></tr><tr><td class="left">点保存却提示地图操作未完成</td><td class="left">切到地图，完成正在绘制的轮廓或节点编辑。若放弃本次操作，按 Esc 后再保存</td></tr><tr><td class="left">预览或定稿被阻止</td><td class="left">查每个分区是否已排列，机具行距是否等于规划行距，材料导入失败是否已经处理</td></tr><tr><td class="left">材料导入失败</td><td class="left">修正原表后在对应分区重新导入。确实放弃上次失败操作时，在“材料”点“撤回失败的导入状态”，再查原分配。其他分区导入成功不会自动消除本区的失败状态</td></tr><tr><td class="left">试验设计无法应用</td><td class="left">查容量、锁定、待应用参数、重复地点名、空值、重复 ID、重复固定位置、全部固定或单点全部缺种。材料表变动后重新选择文件并预览</td></tr><tr><td class="left">有未安排记录又有空小区</td><td class="left">分区分别分配。查“未安排材料”的来源和原因，确认未分配、缺种预留和清单超量分别发生在哪个分区</td></tr><tr><td class="left">影像不见了，工程提示被占用</td><td class="left">先确认工程副本及附件齐全。检查另一台设备是否还开着同一工程，关闭后等同步完成再开。按第 21 章找回底图</td></tr></tbody></table></div>
+<h3 id="ch-25-1">Mac 常用快捷键</h3>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col" class="left">位置</th><th scope="col" class="left">操作</th></tr></thead><tbody><tr><td class="left">项目和编辑菜单</td><td class="left">Command+N 新建，Command+O 打开，Command+S 保存，Shift+Command+S 另存。Command+Z 撤销，Shift+Command+Z 重做</td></tr><tr><td class="left">点击地图后</td><td class="left">V 平移，B 画田界，R 画分区，X 禁种区，D 道路，H 地头，E 编辑分区，M 测距，F 适应全图</td></tr><tr><td class="left">正在绘制</td><td class="left">左键加点，Return 或右键完成，退格退一点，Esc 取消</td></tr><tr><td class="left">两张表格</td><td class="left">Command+F 查找，回车跳到下一处。双击有小区编号的行返回地图</td></tr></tbody></table></div>
+<p>当前会话保留最近 30 个工程撤销状态。重开工程后无法撤回上次会话的修改。报告问题时请记下软件版本、布局版本、分区名、最后一步和弹窗原文，保留出错前的工程副本。</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#ch-26">下一章　现场交付核对表 →</a></footer></section>
+<section id="ch-26"><h2><b>26</b><span>现场交付核对表</span></h2>
+<p>打印本页，与同一布局版本的装种表、规划图和导出完成标记一起核对。空白处填写实测数据和确认人。遇到版本不符或材料位置不清时，先回工程核实，再发放现场用表。</p>
+<p><strong>试验点及田块</strong>　________________________　　<strong>日期</strong>　________________</p>
+<p><strong>项目名称</strong>　____________________________　　<strong>布局版本</strong>　____________</p>
+<p><strong>机具口数</strong>　________　　<strong>实测行距</strong>　________ 米　　<strong>行长</strong>　________ 米</p>
+<h3 id="ch-26-1">一　田块与作业方向</h3>
+<ul>
+<li class="check"><label><input type="checkbox"> 实测边长、行距与图上尺度相符，田界、道路、地头和禁种区均已核实。</label></li>
+<li class="check"><label><input type="checkbox"> 逐区核对种植方向、首趟起点及终点。遇到道路、凹边界或断开的作业块，已确认转场路径。</label></li>
+<li class="check"><label><input type="checkbox"> 按机具前进方向核对实际左右投种口，已检查首趟和折返后的第一组材料。</label></li>
+</ul>
+<h3 id="ch-26-2">二　材料与试验位置</h3>
+<ul>
+<li class="check"><label><input type="checkbox"> 小区编号能追溯到材料清单，编号前导零、同名材料和重新编号的位置已复查。</label></li>
+<li class="check"><label><input type="checkbox"> 按地点、重复核对固定对照、缺种预留和区组是否连片，已单独处理未安排材料。</label></li>
+<li class="check"><label><input type="checkbox"> 两种装种表逐口一致，缺种和空口的占位均保留。每个作业块的起点已经核实。</label></li>
+</ul>
+<p><strong>播种</strong>　_______ 条　　<strong>缺种/预留</strong>　_______ 条　　<strong>空口</strong>　_______ 条</p>
+<p><strong>合计</strong>　_______ 条　　<strong>未安排材料</strong>　_______ 条　　<strong>小区总数</strong>　_______ 个</p>
+<h3 id="ch-26-3">三　保存与交付</h3>
+<ul>
+<li class="check"><label><input type="checkbox"> 工程副本已重开，底图、分区、材料及附件完整。移交便携包时已在目标设备完整解压试开。</label></li>
+<li class="check"><label><input type="checkbox"> 完成标记的项目 ID、布局版本与工作簿一致。规划图的项目名、布局版本相符，纸上编号可辨。</label></li>
+<li class="check"><label><input type="checkbox"> 旧版表格已收回或标记停用，新版结果目录和工程备份已分别保存。</label></li>
+</ul>
+<p><strong>材料核对人</strong>　____________________　　<strong>现场核对人</strong>　____________________</p>
+<p><strong>异常位置与处理记录</strong>　________________________________________________</p>
+<p>________________________________________________________________________</p>
+<footer><a href="#toc" class="open-toc">目录</a><a href="#top">返回手册首页 ↑</a></footer></section>
+</main>
+</div>
+<dialog id="viewer" aria-labelledby="caption">
+<div class="controls"><span id="caption"></span>
+<button id="minus" aria-label="缩小图片">−</button>
+<button id="fit" title="适应窗口">适应</button>
+<button id="plus" aria-label="放大图片">＋</button>
+<a id="original" target="_blank" rel="noopener">原图</a>
+<button id="close" autofocus>关闭</button></div>
+<div id="stage"><img id="large" alt=""></div>
+</dialog>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const toc = $('toc'), nav = $('navigation'), toggle = $('toggle');
+  const menu = $('chapters'), search = $('search'), chapters = [...menu.children];
+  const sections = chapters.map(item => $(item.firstElementChild.hash.slice(1)));
+  const narrow = window.matchMedia('(max-width:860px)');
+  function openMenu(open) {
+    nav.hidden = narrow.matches && !open;
+    toggle.setAttribute('aria-expanded', String(!nav.hidden));
+    toggle.textContent = nav.hidden ? '目录' : '收起';
+  }
+  document.documentElement.classList.add('js');
+  openMenu(false);
+  narrow.addEventListener('change', () => openMenu(false));
+  toggle.addEventListener('click', () => openMenu(nav.hidden));
+  toc.addEventListener('click', e => {
+    if (e.target.closest('a')) openMenu(false);
+  });
+  function focusMenu() {
+    openMenu(true);
+    search.focus({preventScroll:true});
+    search.select();
+  }
+  document.querySelectorAll('.open-toc').forEach(link => link.addEventListener('click', e => {
+    e.preventDefault();
+    focusMenu();
+  }));
+  function filter() {
+    const value = search.value.trim().normalize('NFKC').toLowerCase();
+    const match = link => link.textContent.normalize('NFKC').toLowerCase().includes(value);
+    menu.classList.toggle('searching', !!value);
+    let found = 0;
+    chapters.forEach(item => {
+      const chapterMatches = match(item.firstElementChild);
+      let visible = chapterMatches;
+      item.querySelectorAll('.sub a').forEach(a => {
+        a.hidden = !chapterMatches && !match(a);
+        if (!a.hidden) visible = true;
+      });
+      item.hidden = !visible;
+      if (visible) found++;
+    });
+    $('count').textContent = value ? '找到 ' + found + ' 章' : found + ' 章';
+    $('nothing').hidden = found !== 0;
+    menu.scrollTop = 0;
+  }
+  search.addEventListener('input', filter);
+  search.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    const first = chapters.find(item => !item.hidden);
+    if (!first) return;
+    const value = search.value.trim().normalize('NFKC').toLowerCase();
+    const hit = first.firstElementChild.textContent.normalize('NFKC').toLowerCase().includes(value)
+      ? first.firstElementChild : first.querySelector('.sub a:not([hidden])');
+    if (hit) hit.click();
+  });
+  let last = -1, scheduled = false;
+  function sync() {
+    scheduled = false;
+    let current = sections.findIndex(sec => sec.getBoundingClientRect().bottom > 100);
+    if (current < 0 || window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2)
+      current = sections.length - 1;
+    if (last === current) return;
+    if (last >= 0) {
+      chapters[last].classList.remove('active');
+      chapters[last].firstElementChild.removeAttribute('aria-current');
+    }
+    last = current;
+    const item = chapters[last];
+    item.classList.add('active');
+    item.firstElementChild.setAttribute('aria-current', 'location');
+    if (search.value.trim() || narrow.matches) return;
+    const rect = item.firstElementChild.getBoundingClientRect(), box = menu.getBoundingClientRect();
+    if (rect.top < box.top || rect.bottom > box.bottom)
+      menu.scrollTop += rect.top - box.top - box.height / 3;
+  }
+  function queueSync() {
+    if (!scheduled) requestAnimationFrame(sync);
+    scheduled = true;
+  }
+  window.addEventListener('scroll', queueSync, {passive:true});
+  window.addEventListener('load', sync);
+  sync();
+
+  const viewer = $('viewer'), stage = $('stage'), large = $('large');
+  let scale = 1, ratio = 1;
+  function zoom(k) {
+    if (!large.naturalWidth) return;
+    let x = (stage.scrollLeft + stage.clientWidth/2) / Math.max(stage.clientWidth, large.width);
+    let y = (stage.scrollTop + stage.clientHeight/2) / Math.max(stage.clientHeight, large.height);
+    scale = Math.min(5, Math.max(ratio, k));
+    large.style.width = Math.round(large.naturalWidth * scale) + 'px';
+    large.style.cursor = scale > ratio ? 'zoom-out' : 'zoom-in';
+    stage.scrollLeft = Math.round(large.width * x - stage.clientWidth/2);
+    stage.scrollTop = Math.round(large.height * y - stage.clientHeight/2);
+    $('minus').disabled = scale <= ratio;
+    $('plus').disabled = scale >= 5;
+  }
+  function fit() {
+    if (!viewer.open || !large.naturalWidth) return;
+    ratio = Math.min(1, (stage.clientWidth-2)/large.naturalWidth, (stage.clientHeight-2)/large.naturalHeight);
+    zoom(ratio);
+  }
+  large.onload = fit;
+  document.querySelectorAll('.image').forEach(link => link.addEventListener('click', e => {
+    if (!viewer.showModal || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    $('original').href = link.href;
+    $('caption').textContent = large.alt = link.querySelector('img').alt;
+    viewer.showModal();
+    large.src = link.href;
+    if (large.complete) fit();
+  }));
+  $('close').onclick = () => viewer.close();
+  $('plus').onclick = () => zoom(scale * 1.5);
+  $('minus').onclick = () => zoom(scale / 1.5);
+  $('fit').onclick = fit;
+  large.onclick = () => zoom(scale > ratio ? ratio : Math.max(1, ratio * 2));
+  viewer.addEventListener('click', e => { if (e.target === viewer) viewer.close(); });
+  window.addEventListener('resize', () => { fit(); queueSync(); });
+  document.addEventListener('keydown', e => {
+    if (viewer.open) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === '+' || e.key === '=') $('plus').click();
+      if (e.key === '-') $('minus').click();
+      if (e.key === '0') fit();
+    } else if (e.key === 'Escape' && !nav.hidden) {
+      if (search.value) { search.value = ''; filter(); }
+      else if (narrow.matches) { openMenu(false); toggle.focus(); }
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      focusMenu();
+    }
+  });
+})();
+</script>
+</body>
+</html>

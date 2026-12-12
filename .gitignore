@@ -41,8 +41,8 @@ env/
 *.tmp.xlsx
 
 # Organized local delivery and private material folders
-/01_当前软件_V0.3.0/
-/01_当前软件_V0.3.1/
+/01_当前软件_V*/
+.DS_Store
 /02_软著申请材料_可编辑/
 /03_试运行报告/
 /04_项目资料/
@@ -54,6 +54,6 @@ env/
 /05_开发工程/dist/
 /05_开发工程/qa/
 
-# Generated current manuals are distributed through GitHub Release attachments
+# Ignore loose drafts. Reviewed manuals are kept under user-guide/downloads/<version>/.
 /05_开发工程/docs/user-guide/*.docx
 /05_开发工程/docs/user-guide/*.pdf

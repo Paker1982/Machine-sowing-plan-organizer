@@ -2,6 +2,8 @@
 
 本目录保存原生 PySide6 桌面程序、矩形机播 CLI、测试和双平台构建配置。V0.5.1 的[新版界面与练习](docs/user-guide/V0.5.1_界面使用指引.md)配有八张 Mac 实机图，继续使用 V0.5.0 的[试验设计与排布比较](docs/user-guide/V0.5.0_试验设计与排布比较.md)。[软件首页](../README.md)的下载仍对应 V0.4.1。版本变更与验证环境见 [V0.5.1 更新记录](docs/release-notes/V0.5.1更新记录_2026-12-12.md)和[更新目录](docs/release-notes/README.md)。
 
+Mac 版操作与练习见 [完整图文手册](docs/user-guide/V0.5.1_完整图文操作手册.md) · [PDF](docs/user-guide/downloads/v051/Machine-sow-v0.5.1-Mac-Guide.pdf) · [Word](docs/user-guide/downloads/v051/Machine-sow-v0.5.1-Mac-Guide.docx) · [配套练习](docs/user-guide/示例文件/README.md)。
+
 ## 当前开发树的验证方法
 
 V0.5.1 沿用 SQLite 工程格式 1。新增的试验来源、缺种预留和方案选择依据保存在工程内，旧版界面无法展示这些新信息。项目保存、加载、导出和试用均建议先在副本上验证。另存工程时请使用新文件名，备份文件（`.backup.sqlite`）通过“从备份另存恢复”打开。

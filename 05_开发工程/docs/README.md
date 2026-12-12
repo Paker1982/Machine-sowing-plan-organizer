@@ -1,6 +1,10 @@
 # 开发文档与用户说明
 
-## 本地开发版 V0.5.1
+## V0.5.1 开发版
+
+[完整图文手册](user-guide/V0.5.1_完整图文操作手册.md) · [PDF](user-guide/downloads/v051/Machine-sow-v0.5.1-Mac-Guide.pdf) · [Word](user-guide/downloads/v051/Machine-sow-v0.5.1-Mac-Guide.docx) · [配套练习](user-guide/示例文件/README.md)
+
+完整手册覆盖快速建田、普通图片标定、底图分区、排布比较、材料与试验设计、装种复查、工程恢复、导出和现场交付。下载源码后，可直接在浏览器打开[离线版](user-guide/V0.5.1_完整图文操作手册.html)。保留相邻的 `assets` 和 `示例文件` 文件夹。
 
 先看[新版界面使用指引](user-guide/V0.5.1_界面使用指引.md)，从首页进入双点示例，试一次建田、选方案、查小区和核对装种口。[本版改动与验证](release-notes/V0.5.1更新记录_2026-12-12.md)
 
@@ -14,9 +18,9 @@
 - 查阅本版的性能优化、兼容性和验证范围。[V0.4.1 更新记录](release-notes/V0.4.1更新记录_2026-12-01.md) · [更新目录](release-notes/README.md)
 - 搭建源码环境与构建桌面程序。[开发工程](../README.md) · [Mac 启动与构建](../packaging/macos/README.md)
 
-## 操作手册与练习
+## 历史版操作手册与练习
 
-现有完整手册编写于 V0.3.1，练习包括矩形田块、普通图片标定、控制点配准、材料分配和导出。图示来自该版 Windows 程序；从 V0.4.0 起，主窗口采用四步规划操作。[在线图文手册](user-guide/V0.3.1_完整图文操作手册_20260926.md) · [Word](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.3.1/Machine-sow-v0.3.1-User-Guide-docs-20260926.docx) · [PDF](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.3.1/Machine-sow-v0.3.1-User-Guide-docs-20260926.pdf) · [截图来源](user-guide/assets/v031/screenshots.json)
+早期 Windows 手册编写于 V0.3.1，练习包括矩形田块、普通图片标定、控制点配准、材料分配和导出。图示来自该版 Windows 程序；从 V0.4.0 起，主窗口采用四步规划操作。[在线图文手册](user-guide/V0.3.1_完整图文操作手册_20260926.md) · [Word](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.3.1/Machine-sow-v0.3.1-User-Guide-docs-20260926.docx) · [PDF](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.3.1/Machine-sow-v0.3.1-User-Guide-docs-20260926.pdf) · [截图来源](user-guide/assets/v031/screenshots.json)
 
 可从仓库下载轻量示例。带完整真实地图的教学工程保存在本地 `01_当前软件_V0.3.1/使用说明`，原始验收材料在 `03_试运行报告`。[轻量练习及使用方法](user-guide/示例文件/README.md)
 

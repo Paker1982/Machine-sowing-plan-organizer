@@ -1,6 +1,14 @@
 # 田间机播规划软件
 
-**本地开发版 V0.5.1** 新增快速建田和可直接打开的双点示例。小区表与装种表可按材料、地点或小区编号查找，双击跳回地图。[新版界面与练习](05_开发工程/docs/user-guide/V0.5.1_界面使用指引.md) · [本版验证记录](05_开发工程/docs/release-notes/V0.5.1更新记录_2026-12-12.md)
+**V0.5.1 开发版** 新增快速建田和可直接打开的双点示例。小区表与装种表可按材料、地点或小区编号查找，双击跳回地图。[新版界面与练习](05_开发工程/docs/user-guide/V0.5.1_界面使用指引.md) · [本版验证记录](05_开发工程/docs/release-notes/V0.5.1更新记录_2026-12-12.md)
+
+### V0.5.1 使用说明
+
+[完整图文手册](05_开发工程/docs/user-guide/V0.5.1_完整图文操作手册.md) · [PDF](05_开发工程/docs/user-guide/downloads/v051/Machine-sow-v0.5.1-Mac-Guide.pdf) · [Word](05_开发工程/docs/user-guide/downloads/v051/Machine-sow-v0.5.1-Mac-Guide.docx) · [配套练习](05_开发工程/docs/user-guide/示例文件/README.md)
+
+手册按 Apple 芯片 Mac 界面编写，共 26 章、23 张实机图。初次练习从第 3 章开始，底图标定和分区从第 7 章开始，比较排布与多地点试验从第 14 章开始。打印现场核对表请用 PDF 第 29 页。离线阅读请保留 [HTML](05_开发工程/docs/user-guide/V0.5.1_完整图文操作手册.html)、同目录的 `assets` 和 `示例文件`。
+
+以下 V0.4.1 安装包不含新版快速建田与试验设计。运行 V0.5.1 源码请看[开发工程](05_开发工程/README.md)。
 
 **V0.5.0** 新增[田间试验设计和排布方案比较](05_开发工程/docs/user-guide/V0.5.0_试验设计与排布比较.md)。一份材料表可用于多个地点，按重复核对固定对照、缺种位置和装种条目。先在副本上比较方向和偏移，再决定采用哪套排布。[版本说明](05_开发工程/docs/release-notes/V0.5.0更新记录_2026-12-12.md)
 
@@ -20,5 +28,5 @@
 ## 版本和文档
 
 - 查阅各版本变更、性能实测和测试环境，请从[更新目录](05_开发工程/docs/release-notes/README.md)进入。上一版为 [V0.4.0](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/tag/v0.4.0)，四步界面见[界面更新记录](05_开发工程/docs/dev-log/2026-11-26-ui-workflow-round1.md)。
-- 完整图文手册对应 V0.3.1，截图来自该版 Windows 界面。可参考田块标定、材料映射、练习和导出章节。[在线手册](05_开发工程/docs/user-guide/V0.3.1_完整图文操作手册_20260926.md) · [Word](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.3.1/Machine-sow-v0.3.1-User-Guide-docs-20260926.docx) · [PDF](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.3.1/Machine-sow-v0.3.1-User-Guide-docs-20260926.pdf)
+- 历史手册对应 V0.3.1，截图来自该版 Windows 界面。可参考田块标定、材料映射、练习和导出章节。[在线手册](05_开发工程/docs/user-guide/V0.3.1_完整图文操作手册_20260926.md) · [Word](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.3.1/Machine-sow-v0.3.1-User-Guide-docs-20260926.docx) · [PDF](https://github.com/Paker1982/Machine-sowing-plan-organizer/releases/download/v0.3.1/Machine-sow-v0.3.1-User-Guide-docs-20260926.pdf)
 - 查看开发环境、平台构建和本地资料位置，请参阅[开发工程](05_开发工程/README.md)、[项目入口](00_先看这里.md)和[历史归档](99_历史归档/README.md)。完整教学工程、原始大图和私人材料保存在本地。
