@@ -65,6 +65,7 @@ def smoke_test(window, target):
     import rasterio
     from rasterio.transform import from_origin
     from PySide6.QtGui import QIcon
+    from PySide6.QtWidgets import QApplication
     from shapely.geometry import box
 
     from machine_sow import __version__
@@ -82,6 +83,11 @@ def smoke_test(window, target):
     window.start_panel.example_button.click()
     assert window.pages.currentWidget() is window.editor
     assert window.table.rowCount() == 40 and window.store is None
+    # The stacked editor is laid out after the welcome page is replaced.
+    # Wait for its layout and deferred map fit before measuring or capturing it.
+    QApplication.processEvents()
+    QApplication.processEvents()
+    assert window.project_bar.values[0].text() == "40"
 
     image = target / "synthetic-georeferenced.tif"
     with rasterio.open(
@@ -131,6 +137,11 @@ def smoke_test(window, target):
     window.selected_uid = p.regions[0].uid
     window.refresh(True)
     window.render_map(target / "layout.png", target / "layout.pdf")
+    QApplication.processEvents()
+    QApplication.processEvents()
+    if window.project_bar.metrics.isVisible():
+        for value in window.project_bar.values:
+            assert value.width() >= value.fontMetrics().horizontalAdvance(value.text())
     window.grab().save(str(target / "native-window.png"))
     large = Project(boundary=box(0, 0, 100, 100).wkt)
     large.regions = [
